@@ -9,10 +9,10 @@ typography:
     fontFamily: "sans-serif (system Roboto)"
     fontSize: "104sp"
     fontWeight: 400
-  level:
-    fontFamily: "sans-serif-medium (system Roboto Medium)"
-    fontSize: "64sp"
-    fontWeight: 500
+  scale:
+    fontFamily: "sans-serif (system Roboto)"
+    fontSize: "20sp"
+    fontWeight: 400
     fontFeature: "tnum"
   title:
     fontFamily: "sans-serif-medium (system Roboto Medium)"
@@ -100,11 +100,11 @@ Palma reads like a notice printed on the page of the book you were just reading:
 
 The system must sit beside the inkOS launcher and the clock page as one world: flat, square, 1px rules, sentence-case labels. Density is generous: large type (body never below 18sp), 52dp-tall buttons, one setting per ruled band. A screen that does not fit becomes a numbered page, turned with Vol Down or by tapping the fore-edge rail.
 
-Rank is carried by size, weight and reversal (a black plate with white type), never by colour or shade. The one number that matters on the first page, the light level, is set at sign scale.
+Rank is carried by size, weight and reversal (a black plate with white type), never by colour or shade. Levels are chosen, not stepped: the front light is a row of square cells, one per level, and the current level is the reversed cell.
 
 **Key Characteristics:**
 - Two inks only: black (#000000) on white (#FFFFFF). No grays, no tints.
-- System Roboto only: regular for text, medium for titles and the sign-scale number, bold for the label that opens a statement.
+- System Roboto only: regular for text, medium for titles, bold for the label that opens a statement.
 - State is a sentence: bold label plus its state in words ("Bluetooth is off.").
 - Square, 1px-outlined buttons; the active choice is reversed.
 - Pages, not scrolling: a right-edge page rail and a "Page n of N" footer. A screen that fits on one page shows no rail.
@@ -131,11 +131,11 @@ A two-ink palette: printed black on paper white, with reversal as the only empha
 **Display Font:** system Roboto Medium (`sans-serif-medium`)
 **Body Font:** system Roboto (`sans-serif`)
 
-**Character:** The device's own sans, used as plain print. Medium for headings and the one sign-scale number, regular for everything else, bold only for the label that opens a statement. All sizes are in sp so system font scaling still works.
+**Character:** The device's own sans, used as plain print. Medium for headings, regular for everything else, bold only for the label that opens a statement. All sizes are in sp so system font scaling still works.
 
 ### Hierarchy
 - **Clock** (regular, 104sp, font padding off): the time on the clock page only.
-- **Level** (medium, 64sp, tabular figures, font padding off): the front-light level, the one sign-scale number in settings, with an 18sp "of 28" under it.
+- **Scale** (regular, 20sp, tabular figures): the numbers in a level scale's cells.
 - **Title** (medium, 34sp): the page title ("Palma", "Refresh and sleep", "Device", "Choose network", "Join network").
 - **Statement** (regular, 24sp, line height 1.15, label in bold): one setting stated as a sentence. Also the date on the clock page and the password field text.
 - **List item** (regular, 22sp, single line, ellipsized): a network name in the network list.
@@ -183,7 +183,7 @@ Plain ruled boxes with a word in them, like boxes on a printed form.
 - **Default:** 20sp label in black, 52dp tall, at least 52dp wide, 12dp side padding, label centred.
 - **Selected:** reversed plate, black fill and white label. Used only in choice rows where one option is current (Jump / Black and white, Standard / Gentler, sleep minutes, On / Off).
 - **Pressed / Hover / Focus:** none, by design (The One Redraw Rule).
-- **Labels:** verbs or named options in sentence case ("Turn off", "Choose network", "Full refresh now", "Dimmer", "Brighter"). Never glyphs or icons as labels.
+- **Labels:** verbs or named options in sentence case ("Turn off", "Choose network", "Full refresh now", "Refresh modes"). Never glyphs or icons as labels.
 
 ### Statements
 The core pattern: one 24sp sentence with a bold label stating a setting's state, followed by its action row and closed by a 1px rule. A statement with no label is plain guidance ("Everything else is in Android settings.").
@@ -221,3 +221,7 @@ The wake screen in the same world: time at 104sp, date at 24sp, a full-width rul
 - **Don't** round corners or add shadows.
 - **Don't** use the reversed plate for anything but the current choice or the current page.
 - **Don't** use title case, all caps, or small labels stacked above values.
+
+### Level scale
+
+A row of nine square cells sharing 1px rules, each at least 48dp wide and 56dp tall, numbered in 20sp tabular figures. One tap sets that level; the current level is the reversed cell (Reversal Rule). Steps are bunched where the eye notices change: brightness Off, 1, 2, 3, 5, 8, 12, 18, 28; warmth 0 to 24 in threes, with "Cooler" and "Warmer" captions under the ends. Replaced the Dimmer/Brighter buttons around a 64sp number (2026-12-02): stepping by twos was tedious and skipped level 1.

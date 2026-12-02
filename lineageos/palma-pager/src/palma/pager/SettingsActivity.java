@@ -280,35 +280,21 @@ public class SettingsActivity extends Activity {
         content.addView(rule());
 
         int br = num("br", 0), ct = num("ct", 0);
-        statement("Front light", br == 0 ? " is off." : " is on.");
-        LinearLayout level = new LinearLayout(this);
-        level.setGravity(Gravity.CENTER_VERTICAL);
-        level.addView(button("Dimmer", false, v -> setLight(br - 2, ct)));
-        LinearLayout mid = new LinearLayout(this);
-        mid.setOrientation(LinearLayout.VERTICAL);
-        mid.setGravity(Gravity.CENTER);
-        TextView big = text(64, false);
-        big.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
-        big.setFontFeatureSettings("tnum");
-        big.setIncludeFontPadding(false);
-        big.setText(String.valueOf(br));
-        big.setGravity(Gravity.CENTER_HORIZONTAL);
-        TextView of = text(18, false);
-        of.setGravity(Gravity.CENTER_HORIZONTAL);
-        of.setText("of " + Root.BR_MAX);
-        mid.addView(big);
-        mid.addView(of);
-        level.addView(mid, new LinearLayout.LayoutParams(0, -2, 1f));
-        level.addView(button("Brighter", false, v -> setLight(br + 2, ct)));
-        LinearLayout.LayoutParams ll = new LinearLayout.LayoutParams(-1, -2);
-        ll.topMargin = dp(12);
-        content.addView(level, ll);
-
-        statement("Warmth", " " + ct + " of " + Root.CT_MAX);
-        row(button("Cooler", false, v -> setLight(br, ct - 3)),
-            button("Warmer", false, v -> setLight(br, ct + 3)),
-            br == 0 ? button("Light on", false, v -> setLight(prefs.getInt("last_br", 10), Math.max(ct, prefs.getInt("last_ct", 0))))
-                    : button("Light off", false, v -> setLight(0, 0)));
+        statement("Front light", br == 0 ? " is off." : " is on, level " + br + " of " + Root.BR_MAX + ".");
+        scale(new int[] {0, 1, 2, 3, 5, 8, 12, 18, 28}, br, v -> setLight(v, ct), "Off", null);
+        statement("Warmth", " " + ct + " of " + Root.CT_MAX + ".");
+        scale(new int[] {0, 3, 6, 9, 12, 15, 18, 21, 24}, ct, v -> setLight(br, v), null, null);
+        LinearLayout ends = new LinearLayout(this);
+        TextView cool = text(18, false), warmer = text(18, false);
+        cool.setText("Cooler");
+        warmer.setText("Warmer");
+        warmer.setGravity(Gravity.END);
+        ends.addView(cool, new LinearLayout.LayoutParams(0, -2, 1f));
+        ends.addView(warmer, new LinearLayout.LayoutParams(0, -2, 1f));
+        LinearLayout.LayoutParams el = new LinearLayout.LayoutParams(-1, -2);
+        el.topMargin = dp(6);
+        el.bottomMargin = dp(20);
+        content.addView(ends, el);
         content.addView(rule());
 
         boolean jumps = num("motion_wf", 0) == 0;
@@ -532,6 +518,28 @@ public class SettingsActivity extends Activity {
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
         lp.topMargin = dp(14);
         lp.bottomMargin = dp(20);
+        content.addView(r, lp);
+    }
+
+    /** A row of square cells, one per level; the current level is the reversed plate. One tap sets it. */
+    private void scale(int[] values, int current, java.util.function.IntConsumer pick, String zeroLabel, String unused) {
+        LinearLayout r = new LinearLayout(this);
+        for (int i = 0; i < values.length; i++) {
+            final int v = values[i];
+            TextView c = text(20, false);
+            c.setText(v == 0 && zeroLabel != null ? zeroLabel : String.valueOf(v));
+            c.setGravity(Gravity.CENTER);
+            c.setFontFeatureSettings("tnum");
+            c.setSelected(v == current);
+            c.setTextColor(v == current ? Color.WHITE : Color.BLACK);
+            c.setBackground(border(v == current));
+            c.setOnClickListener(x -> pick.accept(v));
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, dp(56), 1f);
+            if (i > 0) lp.leftMargin = -1;   // share the 1px rule between cells
+            r.addView(c, lp);
+        }
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+        lp.topMargin = dp(14);
         content.addView(r, lp);
     }
 

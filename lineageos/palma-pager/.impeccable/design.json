@@ -44,7 +44,7 @@
       },
       "level": {
         "displayName": "Level",
-        "purpose": "Front-light level; the one sign-scale number in settings."
+        "purpose": "Numbers in a level scale's cells."
       },
       "title": {
         "displayName": "Title",
@@ -119,10 +119,10 @@
       "css": ".ds-band { font-family: Roboto, 'Helvetica Neue', Arial, sans-serif; background:#fff; color:#000; border-bottom:1px solid #000; padding:20px 0 20px; width:440px; } .ds-statement { margin:0; font-size:24px; line-height:1.15; } .ds-row { display:flex; flex-wrap:wrap; gap:10px; margin-top:14px; } .ds-b { font-family: Roboto, 'Helvetica Neue', Arial, sans-serif; font-size:20px; height:52px; padding:0 12px; background:#fff; color:#000; border:1px solid #000; border-radius:0; transition:none; } .ds-b:focus-visible { outline:1px solid #000; outline-offset:2px; }"
     },
     {
-      "name": "Light Level",
+      "name": "Level Scale",
       "kind": "custom",
-      "description": "The one sign-scale number: 64sp medium tabular level between Dimmer and Brighter.",
-      "html": "<div class=\"ds-level\"><button class=\"ds-lb\">Dimmer</button><div class=\"ds-mid\"><span class=\"ds-num\">6</span><span class=\"ds-of\">of 28</span></div><button class=\"ds-lb\">Brighter</button></div>",
+      "description": "Nine square cells sharing 1px rules, one tap sets a level, the current level reversed; brightness Off,1,2,3,5,8,12,18,28 and warmth 0-24 in threes.",
+      "html": "<div class=\"ds-scale\"><span>Off</span><span>1</span><span class=\"on\">2</span><span>3</span><span>5</span><span>8</span><span>12</span><span>18</span><span>28</span></div>",
       "css": ".ds-level { font-family: Roboto, 'Helvetica Neue', Arial, sans-serif; display:flex; align-items:center; width:440px; background:#fff; color:#000; } .ds-mid { flex:1; display:flex; flex-direction:column; align-items:center; } .ds-num { font-size:64px; font-weight:500; line-height:1; font-variant-numeric:tabular-nums; } .ds-of { font-size:18px; } .ds-lb { font-family: Roboto, 'Helvetica Neue', Arial, sans-serif; font-size:20px; height:52px; padding:0 12px; background:#fff; color:#000; border:1px solid #000; border-radius:0; transition:none; } .ds-lb:focus-visible { outline:1px solid #000; outline-offset:2px; }"
     },
     {
@@ -162,7 +162,7 @@
     "overview": "Palma reads like a notice printed on the page of the book you were just reading: black ink, white paper, plain sentences that say how things stand, and a few ruled boxes to change them. It is built for one panel (Boox Palma 1, grayscale e-ink, 824 x 1648 px at density 260, so 507 x 1014 dp in portrait) and one pipeline that draws nothing while content moves and then one update. Every visual decision follows from that: no motion, no scrolling, no pressed states, no colour, because each of those costs a visible e-ink flash or carries meaning the panel cannot show.\n\nThe system must sit beside the inkOS launcher and the clock page as one world: flat, square, 1px rules, sentence-case labels. Density is generous: large type (body never below 18sp), 52dp-tall buttons, one setting per ruled band. A screen that does not fit becomes a numbered page, turned with Vol Down or by tapping the fore-edge rail.\n\nRank is carried by size, weight and reversal (a black plate with white type), never by colour or shade. The one number that matters on the first page, the light level, is set at sign scale.",
     "keyCharacteristics": [
       "Two inks only: black (#000000) on white (#FFFFFF). No grays, no tints.",
-      "System Roboto only: regular for text, medium for titles and the sign-scale number, bold for the label that opens a statement.",
+      "System Roboto only: regular for text, medium for titles, bold for the label that opens a statement.",
       "State is a sentence: bold label plus its state in words (\"Bluetooth is off.\").",
       "Square, 1px-outlined buttons; the active choice is reversed.",
       "Pages, not scrolling: a right-edge page rail and a \"Page n of N\" footer.",
