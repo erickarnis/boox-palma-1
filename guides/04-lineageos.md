@@ -104,7 +104,8 @@ edl.py reset
 
 ## Not done yet
 
-- **Launcher:** LineageOS's Launcher3 draws a broken home screen on this panel (icons in a top row, cut off, no search bar). It lays out for the landscape natural orientation even with rotation allowed. Use another launcher.
+- **Launcher:** LineageOS's Launcher3 draws a broken home screen on this panel (icons in a top row, cut off, no search bar). It lays out for the landscape natural orientation even with rotation allowed. **[Olauncher](https://f-droid.org/packages/app.olauncher/)** (F-Droid, text-only) works in portrait and suits e-ink: `adb install app.olauncher_114.apk && adb shell cmd role add-role-holder android.app.role.HOME app.olauncher 0`.
+- **E-ink theme:** grayscale, a light theme, a plain wallpaper and no animations are still to do (animations are already off via the e-ink module).
 
 - **Refresh modes:** speed modes and ghosting tuning have no UI; set them with the `persist.boox.epdc.*` properties.
 - **Boox apps:** NeoReader and the other Boox apps are untested on LineageOS.
