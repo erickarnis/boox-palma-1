@@ -45,8 +45,25 @@ Verified: with the patch, OnyxTweaks v2.3.1's settings app opens on a Palma 1 (4
 ## Setting it up
 
 1. Boox auto-freezes new apps: long-press OnyxTweaks in the app list → **Do not freeze**.
-2. Vector manager → Modules → OnyxTweaks → enable. Pick the scope: System Framework, System UI, the Onyx launcher (`com.onyx`) and the other Boox apps you want to tweak. Check that the scope actually saved.
-3. Reboot, then open OnyxTweaks.
+2. Vector manager → Modules → OnyxTweaks → enable.
+3. Set the scope. On the tested Palma, Vector v2.2's manager **did not save scope ticks** (twice). Use Vector's own CLI instead. Vector names the system framework `system`:
+
+   ```bash
+   adb shell su -c "/data/adb/modules/zygisk_vector/cli scope set me.timschneeberger.onyxtweaks \
+     system/0 com.android.systemui/0 com.android.settings/0 com.onyx/0 com.onyx.dict/0 com.onyx.kime/0 \
+     com.onyx.mail/0 com.onyx.android.ksync/0 com.onyx.easytransfer/0 com.onyx.floatingbutton/0 \
+     com.onyx.gallery/0 com.onyx.kreader/0 com.onyx.aiassistant/0 com.onyx.appmarket/0"
+   adb shell su -c "/data/adb/modules/zygisk_vector/cli scope ls me.timschneeberger.onyxtweaks"
+   ```
+
+   This is OnyxTweaks' own recommended list, minus the OTA service and the Notes app (the Palma has none).
+4. Reboot, then open OnyxTweaks. Changed settings apply after the target app restarts (or a reboot for System UI and the framework).
+
+Check where it loaded: `adb shell su -c "grep -oE 'OT/[A-Za-z.]+' /data/adb/lspd/log/modules_*.log | sort | uniq -c"`.
+
+**Result on a Palma 1 (4.0.2):** OnyxTweaks loads into system_server, System UI, Settings, the launcher and the Boox apps, with no crashes. Two mods log caught errors:
+- `CompactQsPanel`: `com.android.systemui:bool/qs_panel_custom_bg` doesn't exist on this firmware. The mod only applies to ≥ 4.1 anyway.
+- `AddLauncherSettingsMenu`: no `setWidth` method in the 4.0.2 launcher's desktop menu, so there's no OnyxTweaks entry in the launcher's long-press menu. Open the OnyxTweaks app instead.
 
 ## What to expect on the Palma (4.0.2, Android 11)
 
