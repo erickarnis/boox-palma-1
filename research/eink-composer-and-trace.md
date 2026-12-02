@@ -32,15 +32,20 @@ No Boox code is reproduced here. Addresses are file virtual addresses in `vendor
 
 ### SurfaceFlinger's `/dev/ebc` ioctls
 
+`/dev/ebc` is served by the Lattice TCON driver's `ebc_ioctl` (TCON chip `lfcpnx100`, I2C), confirmed by `dmesg` (`ebc_ioctl(): a2_cut_frame_num set …`). A second, software-EPDC driver also registers a misc device named `ebc`, but loses. Names come from SurfaceFlinger's symbols and the kernel's handler.
+
 During normal use and mode switches, SurfaceFlinger sent **only** control ioctls to `/dev/ebc`. No per-frame update went that way. Each takes a single int:
 
-| ioctl | Values | Meaning (observed) |
-|---|---|---|
-| `0x7006` | 2 / 4 | 2 = normal (HD), 4 = speed modes. In HD mode it also flips to 4 briefly while scrolling (guess: automatic fast-while-scrolling) |
-| `0x7024` | 0 / 1 / 2 | speed level: **0 = Balanced, 1 = Fast, 2 = Ultrafast**. Per-frame waveform and flags are the same for all three (`0x4` / `0x2000`), so the level is applied in the driver |
-| `0x700a` | 0 / 1 | unknown |
-| `0x7025`, `0x7009` | 1/0/3, 0 | unknown |
-| `0x720f`, `0x7211`, `0x7210`, `0x7310` | 1, 0x80, 0 | unknown, sent around mode changes |
+| ioctl | SurfaceFlinger name | Values | Effect (kernel TCON driver) |
+|---|---|---|---|
+| `0x7006` | `setEbcUpdateScheme` | 2 / 4 (3) | update scheme: 2 normal, 4 A2/speed. **3 = handwrite: stops normal DRM display commits** |
+| `0x7024` | `setEpdTurbo` | 0 / 1 / 2 | A2 cut-frame count = Balanced / Fast / Ultrafast (TCON register 4). Only matters in scheme 4 |
+| `0x700a` | `enableRegal` | 0 / 1 | REAGL on/off |
+| `0x7009` | `supportRegal` | read | always returns 1 |
+| `0x7025` | `FBDev::setDisplayOrientation` | 0–3 | Android display rotation (portrait = 0). No effect on the TCON |
+| `0x720f` | `enhance` | 1 | A2 mode type |
+| `0x7211` | `setDitherThreshold` | 0x80 | TCON debounce threshold |
+| `0x7210` / `0x7310` | `setAntiFlicker` / `getAntiFlicker` | 0 | TCON debounce parameter (write / read) |
 
 ### DRM plane properties per frame (plane object 65)
 
@@ -66,7 +71,18 @@ Property ids are assigned by the kernel at boot, so look them up by name rather 
 
 Constants to change for the Palma: panel 1648×824 (the composer keeps its own copy at `0x99ee0`/`0x99ee8`), and plane object 65 instead of the Note5's 69. Plane ids may vary by boot.
 
+## Kernel side (from the Palma's own kernel, symbols recovered with vmlinux-to-elf)
+
+- **`EPDC_UPDATE_PARMS_ADDR`**: when the property is set, the kernel copies a fixed 320 bytes (8 × 40) from that user address into plane state.
+- **`EPDC_UPDATE_CNT`** is read and then **zeroed on every commit**, and the zero carries into the next commit's state. A commit that doesn't set the count sends no e-ink update.
+- **Repeated markers are dropped:** an update whose `marker` equals the previous one is ignored. Every update needs both properties and a new marker.
+- **No bounds check on the count.** Keep it between 1 and 8.
+- **Only entry 0 is used**, and only its waveform, update_mode, marker and flags. The rectangle and temperature aren't sent to the TCON, which gets one register write over I2C on the next vblank.
+- **Waveforms:** `0xff` (auto) is rewritten to 2. `0x4` (A2) only takes effect in scheme 4. `0x2` with update_mode 1 gives a full flashing refresh.
+- **Flags:** `0x20` picks the full-refresh variant. `0x2000`/`0x1000` aren't read on this path. **Never set `0x200000`**: it blocks all display updates until a reboot.
+- **The composer command `0x08010000`** is stock Qualcomm `SET_DISPLAY_ELAPSE_TIME` (present timing), not e-ink.
+- Onyx hasn't published its kernel source for this chip.
+
 ## Open questions
 
-- Whether the kernel clears the update count between commits.
-- What the composer command `0x08010000` is for (it stores a 64-bit value).
+- Exact meaning of the TCON register values (they live in the Lattice firmware).

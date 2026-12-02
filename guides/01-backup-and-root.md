@@ -37,7 +37,9 @@ The Boox version (e.g. 4.0.2) isn't in any property. Read it from Boox **Setting
 adb reboot edl
 ```
 
-The screen may go blank. The Mac should show a USB device `05c6:9008` ("QUSB_BULK…", Qualcomm CDMA Technologies MSM). It can take up to a minute to appear.
+No adb? Use the button combo in step 5's rollback notes.
+
+The screen may go blank or keep its last image. The Mac should show a USB device `05c6:9008` ("QUSB_BULK…", Qualcomm CDMA Technologies MSM). It can take up to a minute to appear.
 
 Check that edl connects. It picks the loader by itself:
 
@@ -112,7 +114,9 @@ Replace `boot_b` with `boot_a` if your active slot is `_a`. On the tested device
 
 **Rollback** (if it doesn't boot): get back into EDL and write `boot_b_stock.img` back with the same `edl.py w` command.
 - If adb still works (for example, the device fell back to the other slot), use `adb reboot edl`.
-- If adb doesn't work, you need another way into EDL: a key combination or a test point. Neither has been tested on the Palma 1 here, so find out which one works for you *before* you write anything.
+- If adb doesn't work, use the **button combo** (tested on a Palma 1): plug the USB cable into the computer, hold **power** until the screen flashes and the device restarts, then immediately hold **Volume Up + Volume Down**. Within a few seconds the computer sees `05c6:9008`. The screen keeps showing the BOOX logo, because e-ink holds the last image.
+- Leave EDL with `edl.py reset`.
+- Try the combo once *before* you write anything, so you know it works on your unit.
 
 ## 6. Two Boox gotchas after rooting
 

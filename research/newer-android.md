@@ -37,5 +37,5 @@ The shim's raw-DRM, frame-diff and tone-curve logic should carry over. Its direc
 
 1. ~~Ghidra on the Palma composer~~ and ~~live trace~~: done, see [eink-composer-and-trace.md](eink-composer-and-trace.md).
 2. ~~Pin the `0x7024` mode mapping~~ and ~~identify prop 52~~ (done).
-3. Check whether Onyx published its SDM662 kernel source (GPL).
+3. ~~Kernel source~~: not published; the Palma's own kernel was analysed instead (see [eink-composer-and-trace.md](eink-composer-and-trace.md)).
 4. Test NeoReader on a GSI with no compat layer.

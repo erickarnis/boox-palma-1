@@ -13,6 +13,7 @@ Notes, guides, and small tools for the **original Boox Palma** (2023/24, not the
 | Storage | UFS (SK hynix), 6 LUNs, 4096-byte sectors |
 | Partitions | A/B slots, dynamic partitions (`super`), no `init_boot`/`vendor_boot` |
 | Bootloader | Ships **unlocked** (`verifiedbootstate=orange`, `flash.locked=0`) but has no fastboot flashing; EDL is the only write path |
+| EDL entry | `adb reboot edl`, or without adb: hold power until it restarts, then hold Vol Up + Vol Down (USB plugged in). Fastboot's `reboot-edl` is accepted but just reboots |
 | Secure boot | Unfused (Qualcomm test-key PK hash), so the stock bkerler SDM662 loader works |
 | Display | 824×1648 e-ink, Onyx software EPDC (`CONFIG_FB_ONYX_SOFTWARE_EPDC_SDM662_PERF`) |
 
@@ -35,6 +36,7 @@ The original Palma never got Boox firmware 4.1 (Boox's 4.1 rollout named the Pal
 - [`modules/palma-hosts/`](modules/palma-hosts) — Magisk module that blocks Boox/Tencent telemetry and the Boox OTA host
 - [`patches/onyxtweaks-android11.patch`](patches/onyxtweaks-android11.patch) — makes OnyxTweaks' settings app start on Android 11
 - [`tools/eink-uprobe.sh`](tools/eink-uprobe.sh) — traces the e-ink update path with kernel uprobes (rooted, 4.0.2 only)
+- [`tools/ebctool/`](tools/ebctool) — sets the e-ink scheme/speed level through `/dev/ebc`, with an allowlist of safe values
 
 ## Ground rules
 
