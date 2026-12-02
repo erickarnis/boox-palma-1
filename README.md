@@ -28,11 +28,13 @@ The original Palma never got Boox firmware 4.1 (Boox's 4.1 rollout named the Pal
 
 - [How Boox drives the e-ink screen, the sleep screen, and network hosts](research/boox-internals.md)
 - [Route to a newer Android](research/newer-android.md)
+- [E-ink updates in the composer, and a live trace](research/eink-composer-and-trace.md)
 
 ## Files
 
 - [`modules/palma-hosts/`](modules/palma-hosts) — Magisk module that blocks Boox/Tencent telemetry and the Boox OTA host
 - [`patches/onyxtweaks-android11.patch`](patches/onyxtweaks-android11.patch) — makes OnyxTweaks' settings app start on Android 11
+- [`tools/eink-uprobe.sh`](tools/eink-uprobe.sh) — traces the e-ink update path with kernel uprobes (rooted, 4.0.2 only)
 
 ## Ground rules
 

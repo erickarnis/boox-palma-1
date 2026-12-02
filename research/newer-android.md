@@ -16,11 +16,11 @@ Goal: a current Android on the Palma 1, keeping what's useful from Boox.
 
 | | Note5 | Palma 1 |
 |---|---|---|
-| Panel | 1872×1404 | 824×1648 |
+| Panel | 1872×1404 | 824×1648 portrait UI; native scan 1648×824 |
 | `/dev/ebc` | 10:53 | 10:61 |
 | EPDC DRM props | in `libsdedrm.so` | in `libsdedrm.so` (same) |
 | Composer EPDC command | `0x08020000` | `0x08020000` (same) |
-| `setEpdcList` entry point | at `0x40248` | inlined; must be re-found (Ghidra) |
+| `setEpdcList` entry point | at `0x40248` | inlined; replacement proposed in [eink-composer-and-trace.md](eink-composer-and-trace.md) |
 
 The shim's raw-DRM, frame-diff and tone-curve logic should carry over. Its direct entry point won't.
 
@@ -35,7 +35,7 @@ The shim's raw-DRM, frame-diff and tone-curve logic should carry over. Its direc
 
 ## Next steps
 
-1. Ghidra on the Palma composer: find where the EPDC list is stored and consumed.
-2. Live trace of SurfaceFlinger's ioctls on stock firmware while changing refresh modes.
+1. ~~Ghidra on the Palma composer~~ and ~~live trace~~: done, see [eink-composer-and-trace.md](eink-composer-and-trace.md).
+2. Pin the `0x7024` mode mapping and prop 52.
 3. Check whether Onyx published its SDM662 kernel source (GPL).
 4. Test NeoReader on a GSI with no compat layer.
