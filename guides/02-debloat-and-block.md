@@ -33,7 +33,7 @@ Leave `com.onyx` (launcher, settings, sleep screen) and `com.onyx.android.ksync`
 Install from a computer:
 
 ```bash
-cd modules && tar -cf - palma-hosts | adb shell su -c "'tar -xf - -C /data/adb/modules && chown -R 0:0 /data/adb/modules/palma-hosts'"
+cd modules && COPYFILE_DISABLE=1 tar -cf - palma-hosts | adb shell su -c "'tar -xf - -C /data/adb/modules && chown -R 0:0 /data/adb/modules/palma-hosts'"
 adb reboot
 adb shell ping -c1 log.boox.com      # resolves to 127.0.0.1 = blocked
 ```

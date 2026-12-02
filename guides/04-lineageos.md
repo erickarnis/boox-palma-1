@@ -62,19 +62,23 @@ Notes from the first boot:
 ```bash
 adb install Magisk.apk                       # then open it: "Requires additional setup" → OK (reboots)
 adb shell /debug_ramdisk/su -c "magisk --install-module /data/local/tmp/boox_epdc-palma.zip"
-adb shell /debug_ramdisk/su -c "magisk --install-module …/palma-gsi-fixes.zip"   # see below
+(cd lineageos/modules && COPYFILE_DISABLE=1 tar -cf - palma-gsi-fixes) | adb shell /debug_ramdisk/su -c "tar -xf - -C /data/adb/modules"   # see below
 adb reboot
 ```
 
 After the reboot, `init.svc.boox_composer` should be `running`, and the composer's `/proc/<pid>/maps` should list `libbooxepdc.so`. The screen updates: a full refresh first, then partial updates.
 
-[`palma-gsi-fixes`](../lineageos/modules/palma-gsi-fixes) hides the vendor's fingerprint feature. The Palma 1 has no sensor, and the vendor fingerprint service crash-loops and floods the log.
+[`palma-gsi-fixes`](../lineageos/modules/palma-gsi-fixes) does two things:
+- **Fingerprint:** hides the fingerprint feature in **both** `/vendor/etc/permissions` and `/system/etc/permissions` (the GSI ships its own copy). The Palma 1 has no sensor; the vendor fingerprint service crash-loops and floods the log.
+- **Portrait at every boot:** `wm user-rotation lock 3` and `wm fixed-to-user-rotation enabled`. Launchers ask for the natural orientation, which is landscape on this panel.
+
+On macOS, set `COPYFILE_DISABLE=1` for `tar`. Otherwise hidden `._*` files end up in the module and get mounted too.
 
 ## 4. Settings
 
 ```bash
-adb shell settings put system accelerometer_rotation 0
-adb shell settings put system user_rotation 3     # 270°: upright portrait on the tested unit (1 is upside down)
+adb shell wm user-rotation lock 3                # 270°: upright portrait on the tested unit (1 is upside down)
+adb shell wm fixed-to-user-rotation enabled      # ignore apps asking for the natural (landscape) orientation
 adb shell wm density 260                          # 300 dpi leaves dialogs wider than the 439 dp portrait screen
 adb shell svc power stayon true                   # optional while testing: no commits while the display sleeps
 ```
@@ -99,6 +103,8 @@ edl.py reset
 ```
 
 ## Not done yet
+
+- **Launcher:** LineageOS's Launcher3 draws a broken home screen on this panel (icons in a top row, cut off, no search bar). It lays out for the landscape natural orientation even with rotation allowed. Use another launcher.
 
 - **Refresh modes:** speed modes and ghosting tuning have no UI; set them with the `persist.boox.epdc.*` properties.
 - **Boox apps:** NeoReader and the other Boox apps are untested on LineageOS.
