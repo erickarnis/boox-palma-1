@@ -57,7 +57,8 @@ Verified: with the patch, OnyxTweaks v2.3.1's settings app opens on a Palma 1 (4
    ```
 
    This is OnyxTweaks' own recommended list, minus the OTA service and the Notes app (the Palma has none).
-4. Reboot, then open OnyxTweaks. Changed settings apply after the target app restarts (or a reboot for System UI and the framework).
+4. Give OnyxTweaks root: open it and accept the Magisk prompt, or switch it on under Magisk → Superuser. Its System config editor needs root to edit Boox apps' private MMKV stores. Check: `adb shell su -c "magisk --sqlite 'SELECT uid,policy FROM policies'"` should list OnyxTweaks' uid with `policy=2` (allow).
+5. Reboot, then open OnyxTweaks. Changed settings apply after the target app restarts (or a reboot for System UI and the framework).
 
 Check where it loaded: `adb shell su -c "grep -oE 'OT/[A-Za-z.]+' /data/adb/lspd/log/modules_*.log | sort | uniq -c"`.
 
