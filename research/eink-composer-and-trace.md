@@ -49,7 +49,7 @@ During normal use and mode switches, SurfaceFlinger sent **only** control ioctls
 | 16 | framebuffer (two buffers alternate) |
 | 63 | pointer to the `onyxfb_update_data` array (likely `EPDC_UPDATE_PARMS_ADDR`) |
 | 64 | entry count: 1, or 0 on frames without an e-ink update (likely `EPDC_UPDATE_CNT`) |
-| 52 | another pointer, set on ~5% of frames (unknown) |
+| 52 | `excl_rect_v1`: Qualcomm's standard plane exclusion rectangle, set by `DRMPlane::SetExclRect` (confirmed by tracing the caller). Re-sent when the layer setup changes; not e-ink related |
 
 Property ids are assigned by the kernel at boot, so look them up by name rather than hard-coding them.
 
@@ -68,6 +68,5 @@ Constants to change for the Palma: panel 1648×824 (the composer keeps its own c
 
 ## Open questions
 
-- What prop 52 is.
 - Whether the kernel clears the update count between commits.
 - What the composer command `0x08010000` is for (it stores a 64-bit value).
