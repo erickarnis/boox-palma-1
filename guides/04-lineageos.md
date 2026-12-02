@@ -83,6 +83,29 @@ adb shell wm density 260                          # 300 dpi leaves dialogs wider
 adb shell svc power stayon true                   # optional while testing: no commits while the display sleeps
 ```
 
+## 5. E-ink theme
+
+Grayscale, a light theme, a plain white wallpaper and no animations. All of it stays after a reboot.
+
+```bash
+adb shell settings put secure accessibility_display_daltonizer 0          # 0 = monochromacy (grayscale)
+adb shell settings put secure accessibility_display_daltonizer_enabled 1
+adb shell cmd uimode night no                                              # light theme: dark text on white
+adb shell settings put global window_animation_scale 0                     # the e-ink module already sets these three
+adb shell settings put global transition_animation_scale 0
+adb shell settings put global animator_duration_scale 0
+```
+
+Wallpaper: `cmd wallpaper` can't set an image, so copy a white PNG (portrait, 824×1648) into place as root. Write it as **both** `wallpaper_orig` and `wallpaper` (the crop file); the original alone does nothing. Then restart SystemUI.
+
+```bash
+python3 -c "import zlib,struct;w,h=824,1648;c=lambda t,d:struct.pack('>I',len(d))+t+d+struct.pack('>I',zlib.crc32(t+d));open('white.png','wb').write(b'\x89PNG\r\n\x1a\n'+c(b'IHDR',struct.pack('>IIBBBBB',w,h,8,0,0,0,0))+c(b'IDAT',zlib.compress((b'\x00'+b'\xff'*w)*h))+c(b'IEND',b''))"
+adb push white.png /data/local/tmp/white.png
+adb shell /debug_ramdisk/su -c "'cd /data/system/users/0 && for f in wallpaper_orig wallpaper; do cp /data/local/tmp/white.png \$f && chown system:system \$f && chmod 600 \$f && chcon u:object_r:wallpaper_file:s0 \$f; done && kill \$(pidof com.android.systemui)'"
+```
+
+`adb exec-out screencap` still shows colour: the grayscale filter is applied after the capture.
+
 ## What was fixed to get here
 
 See [`lineageos/epdcshim/PORTING.md`](../lineageos/epdcshim/PORTING.md), "Found on the device". In short:
@@ -105,8 +128,6 @@ edl.py reset
 ## Not done yet
 
 - **Launcher:** LineageOS's Launcher3 draws a broken home screen on this panel (icons in a top row, cut off, no search bar). It lays out for the landscape natural orientation even with rotation allowed. **[Olauncher](https://f-droid.org/packages/app.olauncher/)** (F-Droid, text-only) works in portrait and suits e-ink: `adb install app.olauncher_114.apk && adb shell cmd role add-role-holder android.app.role.HOME app.olauncher 0`.
-- **E-ink theme:** grayscale, a light theme, a plain wallpaper and no animations are still to do (animations are already off via the e-ink module).
-
 - **Refresh modes:** speed modes and ghosting tuning have no UI; set them with the `persist.boox.epdc.*` properties.
 - **Boox apps:** NeoReader and the other Boox apps are untested on LineageOS.
 - **Battery and standby:** behaviour not measured yet.
