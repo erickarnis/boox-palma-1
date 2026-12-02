@@ -164,6 +164,13 @@ adb shell appops set --uid org.koreader.launcher.fdroid MANAGE_EXTERNAL_STORAGE 
 - Their Boox-specific e-ink calls find no Boox framework and are skipped; the e-ink module handles refresh for them like any other app.
 - Reinstall [`modules/palma-hosts`](../modules/palma-hosts) ([guide 2](02-debloat-and-block.md)) before using them online: the LineageOS wipe removes it.
 
+**Settings: Palma.** [`lineageos/palma-pager`](../lineageos/palma-pager) is also an e-ink settings app, "Palma" in the app list (or hold Vol Up anywhere). Each setting is one sentence of state with its buttons beside it, black on white, in pages turned with the volume keys:
+- Page 1: Wi-Fi (on/off, choose a network and type its password), Bluetooth, front light (Boox brightness 0–28 and warmth 0–24, which Android's own brightness slider doesn't reach), refresh (full refresh now).
+- Page 2: scrolling mode (jump or black and white), waveform, clean-up refresh, sleep timeout.
+- Page 3: volume keys, screen upright or upside down, clock page on/off, links into Android settings.
+
+It needs root: grant it in Magisk the first time. Every tap makes one screen update (no pressed states, no interim messages); turn off Magisk's toast for it (Magisk → Superuser → Palma → notifications off), since each toast is two more updates. The design is recorded in [`DESIGN.md`](../lineageos/palma-pager/DESIGN.md).
+
 **Lock screen.** Android's lock screen can't be replaced by an app, so remove the PIN (Settings → Security → Screen lock → None), turn off the swipe screen too (`adb shell locksettings set-disabled true`), and use the clock page in [`palma-pager`](../lineageos/palma-pager): time, date and battery in black on white, tap to open. The pager service puts it on top when the screen turns off, so it is already there at wake. Turn it off with `adb shell pm disable palma.pager/.LockActivity`. With a PIN kept, it shows over Android's lock screen and a tap brings up the PIN pad.
 
 **Don't launch apps with `adb shell monkey`** while testing: it turns auto-rotate back on. Use `adb shell am start -n <package>/<activity>`.
@@ -190,6 +197,5 @@ edl.py reset
 ## Not done yet
 
 - **Lock screen with a PIN:** Android's own lock screen keeps its light grey scrim.
-- **Settings:** an e-ink settings app (Wi-Fi, light, battery, refresh mode) is planned.
 - **Battery and standby:** behaviour not measured yet.
 - **NeoReader:** no library or icon without the Boox launcher.

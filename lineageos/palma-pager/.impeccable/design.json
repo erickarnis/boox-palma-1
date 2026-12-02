@@ -1,0 +1,221 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-02T23:48:35+00:00",
+  "title": "Design System: Palma",
+  "extensions": {
+    "colorMeta": {
+      "ink": {
+        "role": "primary",
+        "displayName": "Printed Ink",
+        "canonical": "#000000",
+        "tonalRamp": [
+          "#000000",
+          "#1a1a1a",
+          "#333333",
+          "#555555",
+          "#777777",
+          "#999999",
+          "#cccccc",
+          "#ffffff"
+        ],
+        "note": "Ramp is reference only: the system uses no intermediate grays."
+      },
+      "paper": {
+        "role": "neutral",
+        "displayName": "Paper White",
+        "canonical": "#FFFFFF",
+        "tonalRamp": [
+          "#000000",
+          "#1a1a1a",
+          "#333333",
+          "#555555",
+          "#777777",
+          "#999999",
+          "#cccccc",
+          "#ffffff"
+        ],
+        "note": "Ramp is reference only: the system uses no intermediate grays."
+      }
+    },
+    "typographyMeta": {
+      "clock": {
+        "displayName": "Clock",
+        "purpose": "Time on the clock page only."
+      },
+      "level": {
+        "displayName": "Level",
+        "purpose": "Front-light level; the one sign-scale number in settings."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Page titles."
+      },
+      "statement": {
+        "displayName": "Statement",
+        "purpose": "Setting sentences, clock-page date, password text."
+      },
+      "list-item": {
+        "displayName": "List item",
+        "purpose": "Network names in the list."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Button labels, header status line, clock status and hint."
+      },
+      "caption": {
+        "displayName": "Caption",
+        "purpose": "Footer, 'of 28', list state words."
+      },
+      "rail": {
+        "displayName": "Rail",
+        "purpose": "Page numbers on the rail; the smallest size."
+      }
+    },
+    "shadows": [],
+    "motion": [
+      {
+        "name": "none",
+        "value": "0ms",
+        "purpose": "No motion anywhere: window animation style is null, drawable fade durations are 0, no pressed state. One redraw per action."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "palma-portrait",
+        "value": "507dp x 1014dp (824 x 1648 px at density 260)"
+      }
+    ],
+    "lines": [
+      {
+        "name": "rule",
+        "value": "1px #000000 (one device pixel)",
+        "purpose": "Full-width separator between bands and under list rows; also every control outline."
+      }
+    ],
+    "platform": "android (native Views, Java); sizes in sp and dp"
+  },
+  "components": [
+    {
+      "name": "Button",
+      "kind": "button",
+      "refersTo": "button",
+      "description": "Square 1px-outlined box with a sentence-case word; no pressed or hover state.",
+      "html": "<button class=\"ds-btn\">Turn off</button>",
+      "css": ".ds-btn { font-family: Roboto, 'Helvetica Neue', Arial, sans-serif; font-size: 20px; color: #000; background: #fff; border: 1px solid #000; border-radius: 0; height: 52px; min-width: 52px; padding: 0 12px; box-sizing: border-box; transition: none; cursor: pointer; } .ds-btn:hover, .ds-btn:active { background: #fff; color: #000; } .ds-btn:focus-visible { outline: 1px solid #000; outline-offset: 2px; }"
+    },
+    {
+      "name": "Selected Button",
+      "kind": "button",
+      "refersTo": "button-selected",
+      "description": "Reversed plate marking the current option in a choice row.",
+      "html": "<button class=\"ds-btn-selected\">Standard</button>",
+      "css": ".ds-btn-selected { font-family: Roboto, 'Helvetica Neue', Arial, sans-serif; font-size: 20px; color: #fff; background: #000; border: 1px solid #000; border-radius: 0; height: 52px; min-width: 52px; padding: 0 12px; transition: none; } .ds-btn-selected:focus-visible { outline: 1px solid #000; outline-offset: 2px; }"
+    },
+    {
+      "name": "Statement Band",
+      "kind": "custom",
+      "description": "One setting as a sentence (bold label, state in words), its action row, closed by a 1px rule.",
+      "html": "<div class=\"ds-band\"><p class=\"ds-statement\"><b>Bluetooth</b> is off.</p><div class=\"ds-row\"><button class=\"ds-b\">Turn on</button><button class=\"ds-b\">Devices</button></div></div>",
+      "css": ".ds-band { font-family: Roboto, 'Helvetica Neue', Arial, sans-serif; background:#fff; color:#000; border-bottom:1px solid #000; padding:20px 0 20px; width:440px; } .ds-statement { margin:0; font-size:24px; line-height:1.15; } .ds-row { display:flex; flex-wrap:wrap; gap:10px; margin-top:14px; } .ds-b { font-family: Roboto, 'Helvetica Neue', Arial, sans-serif; font-size:20px; height:52px; padding:0 12px; background:#fff; color:#000; border:1px solid #000; border-radius:0; transition:none; } .ds-b:focus-visible { outline:1px solid #000; outline-offset:2px; }"
+    },
+    {
+      "name": "Light Level",
+      "kind": "custom",
+      "description": "The one sign-scale number: 64sp medium tabular level between Dimmer and Brighter.",
+      "html": "<div class=\"ds-level\"><button class=\"ds-lb\">Dimmer</button><div class=\"ds-mid\"><span class=\"ds-num\">6</span><span class=\"ds-of\">of 28</span></div><button class=\"ds-lb\">Brighter</button></div>",
+      "css": ".ds-level { font-family: Roboto, 'Helvetica Neue', Arial, sans-serif; display:flex; align-items:center; width:440px; background:#fff; color:#000; } .ds-mid { flex:1; display:flex; flex-direction:column; align-items:center; } .ds-num { font-size:64px; font-weight:500; line-height:1; font-variant-numeric:tabular-nums; } .ds-of { font-size:18px; } .ds-lb { font-family: Roboto, 'Helvetica Neue', Arial, sans-serif; font-size:20px; height:52px; padding:0 12px; background:#fff; color:#000; border:1px solid #000; border-radius:0; transition:none; } .ds-lb:focus-visible { outline:1px solid #000; outline-offset:2px; }"
+    },
+    {
+      "name": "Text Field",
+      "kind": "input",
+      "refersTo": "text-field",
+      "description": "Square 1px-outlined field, 24sp text, 60dp tall, full width.",
+      "html": "<input class=\"ds-input\" type=\"password\" value=\"password\">",
+      "css": ".ds-input { font-family: Roboto, 'Helvetica Neue', Arial, sans-serif; font-size:24px; color:#000; background:#fff; border:1px solid #000; border-radius:0; height:60px; padding:12px 14px; width:440px; box-sizing:border-box; transition:none; } .ds-input:focus-visible { outline:1px solid #000; outline-offset:2px; }"
+    },
+    {
+      "name": "Network Row",
+      "kind": "custom",
+      "refersTo": "list-row",
+      "description": "64dp list row: 22sp name, 18sp state word on the right, rule beneath.",
+      "html": "<div class=\"ds-li\"><span class=\"ds-li-name\">Home</span><span class=\"ds-li-state\">Locked</span></div>",
+      "css": ".ds-li { font-family: Roboto, 'Helvetica Neue', Arial, sans-serif; display:flex; align-items:center; height:64px; width:440px; border-bottom:1px solid #000; background:#fff; color:#000; } .ds-li-name { flex:1; font-size:22px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; } .ds-li-state { font-size:18px; }"
+    },
+    {
+      "name": "Page Rail",
+      "kind": "nav",
+      "refersTo": "rail-segment",
+      "description": "Fore-edge tab strip: one outlined segment per page, 28dp drawn in a 48dp touch cell, current page reversed.",
+      "html": "<div class=\"ds-rail\"><span class=\"ds-seg ds-cur\">1</span><span class=\"ds-seg\">2</span><span class=\"ds-seg\">3</span></div>",
+      "css": ".ds-rail { font-family: Roboto, 'Helvetica Neue', Arial, sans-serif; display:flex; flex-direction:column; width:28px; height:300px; } .ds-seg { flex:1; display:flex; align-items:center; justify-content:center; font-size:16px; background:#fff; color:#000; border:1px solid #000; } .ds-cur { background:#000; color:#fff; }"
+    },
+    {
+      "name": "Footer",
+      "kind": "nav",
+      "description": "Caption-size page position on the left, next key on the right.",
+      "html": "<div class=\"ds-foot\"><span>Page 1 of 3</span><span>Vol Down: next page</span></div>",
+      "css": ".ds-foot { font-family: Roboto, 'Helvetica Neue', Arial, sans-serif; display:flex; justify-content:space-between; width:440px; font-size:18px; color:#000; background:#fff; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Printed Notice",
+    "overview": "Palma reads like a notice printed on the page of the book you were just reading: black ink, white paper, plain sentences that say how things stand, and a few ruled boxes to change them. It is built for one panel (Boox Palma 1, grayscale e-ink, 824 x 1648 px at density 260, so 507 x 1014 dp in portrait) and one pipeline that draws nothing while content moves and then one update. Every visual decision follows from that: no motion, no scrolling, no pressed states, no colour, because each of those costs a visible e-ink flash or carries meaning the panel cannot show.\n\nThe system must sit beside the inkOS launcher and the clock page as one world: flat, square, 1px rules, sentence-case labels. Density is generous: large type (body never below 18sp), 52dp-tall buttons, one setting per ruled band. A screen that does not fit becomes a numbered page, turned with Vol Down or by tapping the fore-edge rail.\n\nRank is carried by size, weight and reversal (a black plate with white type), never by colour or shade. The one number that matters on the first page, the light level, is set at sign scale.",
+    "keyCharacteristics": [
+      "Two inks only: black (#000000) on white (#FFFFFF). No grays, no tints.",
+      "System Roboto only: regular for text, medium for titles and the sign-scale number, bold for the label that opens a statement.",
+      "State is a sentence: bold label plus its state in words (\"Bluetooth is off.\").",
+      "Square, 1px-outlined buttons; the active choice is reversed.",
+      "Pages, not scrolling: a right-edge page rail and a \"Page n of N\" footer.",
+      "No animation, no pressed state, no transitions: one redraw per action."
+    ],
+    "rules": [
+      {
+        "name": "The Two-Ink Rule",
+        "body": "Only #000000 and #FFFFFF appear. A grayscale panel turns any tint into a muddy gray and any hue into nothing; emphasis is reversal, weight or size.",
+        "section": "colors"
+      },
+      {
+        "name": "The Reversal Rule",
+        "body": "A black plate with white type means \"this is the current one\": the selected option in a choice row, the current page on the rail. It is never used for decoration or for a call to action.",
+        "section": "colors"
+      },
+      {
+        "name": "The Sentence Rule",
+        "body": "A setting is written as one sentence in sentence case: the setting name in bold, then its state in regular weight (\"**Wi-Fi** is on, connected to Home.\"). No title-case labels, no all-caps, no small labels above values.",
+        "section": "typography"
+      },
+      {
+        "name": "The 16sp Floor",
+        "body": "Nothing is set below 16sp, and only the rail numbers go that small; running text starts at 18sp.",
+        "section": "typography"
+      },
+      {
+        "name": "The Page Rule",
+        "body": "A screen never scrolls. When content does not fit, it splits into numbered pages: Vol Down and Vol Up turn them, the rail jumps to one, the footer says where you are.",
+        "section": "layout"
+      },
+      {
+        "name": "The One Redraw Rule",
+        "body": "Every user action produces exactly one redraw. No pressed state, no hover, no ripple, no fade, no window animation (the window animation style is null and drawable fade durations are 0). An extra visual state is an extra e-ink flash.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "**Do** use only #000000 and #FFFFFF, and show emphasis by weight, size or a reversed plate.",
+      "**Do** write each setting as one sentence: bold label, then its state in words and numbers.",
+      "**Do** draw controls as square 1px-outlined boxes, at least 52dp tall, with a word as the label.",
+      "**Do** separate bands with full-width 1px black rules.",
+      "**Do** split overflow into numbered pages with the right-edge rail and the \"Page n of N\" footer.",
+      "**Do** set text in sp, system Roboto, 18sp or larger for running text.",
+      "**Do** make one redraw per action."
+    ],
+    "donts": [
+      "**Don't** use grays, tints, colour or gradients: the panel renders them as mud.",
+      "**Don't** scroll; don't animate; don't add pressed, hover, ripple or fade states.",
+      "**Don't** use toggle switches, sliders or icons as the only label; state is written in words.",
+      "**Don't** round corners or add shadows.",
+      "**Don't** use the reversed plate for anything but the current choice or the current page.",
+      "**Don't** use title case, all caps, or small labels stacked above values."
+    ]
+  }
+}

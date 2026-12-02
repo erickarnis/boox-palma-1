@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Palma pager</string>
+    <string name="app_name">Palma</string>
     <string name="service_name">Volume keys turn pages</string>
     <string name="desc">Volume Down scrolls the screen forward one page, Volume Up back one page. Volume keys work as usual while audio plays or during a call.</string>
 </resources>

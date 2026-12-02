@@ -1,0 +1,593 @@
+package palma.pager;
+
+import android.app.Activity;
+import android.content.BroadcastReceiver;
+import android.content.ComponentName;
+import android.content.Context;
+import android.content.Intent;
+import android.content.IntentFilter;
+import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
+import android.content.res.ColorStateList;
+import android.graphics.Color;
+import android.graphics.Typeface;
+import android.graphics.drawable.ColorDrawable;
+import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.StateListDrawable;
+import android.os.BatteryManager;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.provider.Settings;
+import android.text.InputType;
+import android.text.SpannableStringBuilder;
+import android.text.Spanned;
+import android.text.format.DateFormat;
+import android.text.style.StyleSpan;
+import android.util.TypedValue;
+import android.view.Gravity;
+import android.view.KeyEvent;
+import android.view.View;
+import android.view.ViewGroup;
+import android.view.WindowInsets;
+import android.widget.EditText;
+import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+
+import java.util.ArrayList;
+import java.util.Date;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+/**
+ * Palma settings for the e-ink panel: each setting is a statement of its state with its actions
+ * beside it. Pages instead of scrolling (Vol Down / Vol Up, or tap the rail), no colour, no motion.
+ */
+public class SettingsActivity extends Activity {
+    private static final int MAIN = 0, NETWORKS = 1, PASSWORD = 2;
+    private static final int MAIN_PAGES = 3, ROWS_PER_PAGE = 9;
+
+    private final Handler ui = new Handler(Looper.getMainLooper());
+    private final ExecutorService bg = Executors.newSingleThreadExecutor();
+    private SharedPreferences prefs;
+
+    private LinearLayout content, rail;
+    private TextView footLeft, footRight;
+    private int mode = MAIN, page = 0;
+    private Map<String, String> st;            // last status read; null until the first read lands
+    private String notice;                     // one line of feedback under the title
+    private Intent battery;
+
+    private List<Net> nets;                    // scan results, strongest first; null while scanning
+    private Net joining;
+    private boolean showPassword;
+
+    private static final class Net { String ssid, security; int rssi; }
+
+    private final BroadcastReceiver ticks = new BroadcastReceiver() {
+        @Override public void onReceive(Context c, Intent i) {
+            if (Intent.ACTION_BATTERY_CHANGED.equals(i.getAction())) battery = i;
+            if (mode == MAIN) render();
+        }
+    };
+
+    // ---- lifecycle ---------------------------------------------------------------------------
+
+    @Override
+    protected void onCreate(Bundle b) {
+        super.onCreate(b);
+        prefs = getSharedPreferences("palma", MODE_PRIVATE);
+
+        FrameLayout root = new FrameLayout(this);
+        root.setBackgroundColor(Color.WHITE);
+
+        LinearLayout page = new LinearLayout(this);
+        page.setOrientation(LinearLayout.VERTICAL);
+        page.setPadding(dp(24), dp(28), dp(20), dp(20));
+        content = new LinearLayout(this);
+        content.setOrientation(LinearLayout.VERTICAL);
+        page.addView(content, new LinearLayout.LayoutParams(-1, 0, 1f));
+
+        LinearLayout foot = new LinearLayout(this);
+        footLeft = text(18, false);
+        footRight = text(18, false);
+        footRight.setGravity(Gravity.END);
+        foot.addView(footLeft, new LinearLayout.LayoutParams(0, -2, 1f));
+        foot.addView(footRight, new LinearLayout.LayoutParams(0, -2, 1f));
+        page.addView(foot);
+
+        FrameLayout.LayoutParams pl = new FrameLayout.LayoutParams(-1, -1);
+        pl.rightMargin = dp(28);
+        root.addView(page, pl);
+
+        rail = new LinearLayout(this);
+        rail.setOrientation(LinearLayout.VERTICAL);
+        FrameLayout.LayoutParams rl = new FrameLayout.LayoutParams(dp(48), -1, Gravity.END);   // 48 dp to touch, 28 dp drawn
+        root.addView(rail, rl);
+
+        setContentView(root);
+        root.setOnApplyWindowInsetsListener((v, in) -> {
+            android.graphics.Insets s = in.getInsets(WindowInsets.Type.systemBars());
+            v.setPadding(0, 0, 0, s.bottom);
+            return WindowInsets.CONSUMED;
+        });
+        getWindow().getInsetsController().hide(WindowInsets.Type.statusBars());
+        render();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        IntentFilter f = new IntentFilter(Intent.ACTION_TIME_TICK);
+        f.addAction(Intent.ACTION_BATTERY_CHANGED);
+        battery = registerReceiver(ticks, f);
+        refreshStatus();
+    }
+
+    @Override
+    protected void onPause() {
+        super.onPause();
+        unregisterReceiver(ticks);
+    }
+
+    @Override
+    protected void onDestroy() {
+        bg.shutdownNow();
+        super.onDestroy();
+    }
+
+    @Override
+    public boolean onKeyDown(int code, KeyEvent e) {
+        if (code == KeyEvent.KEYCODE_VOLUME_DOWN) { turn(1); return true; }
+        if (code == KeyEvent.KEYCODE_VOLUME_UP) { turn(-1); return true; }
+        return super.onKeyDown(code, e);
+    }
+
+    @Override
+    public void onBackPressed() {
+        if (mode == PASSWORD) { mode = NETWORKS; render(); }
+        else if (mode == NETWORKS) { mode = MAIN; page = 0; render(); }
+        else { finish(); overridePendingTransition(0, 0); }
+    }
+
+    private void turn(int d) {
+        int n = pageCount(), p = Math.max(0, Math.min(n - 1, page + d));
+        if (p != page) { page = p; render(); }
+    }
+
+    private int pageCount() {
+        if (mode == MAIN) return MAIN_PAGES;
+        if (mode == NETWORKS) return nets == null ? 1 : Math.max(1, (nets.size() + ROWS_PER_PAGE - 1) / ROWS_PER_PAGE);
+        return 1;
+    }
+
+    // ---- state ---------------------------------------------------------------------------------
+
+    private static Map<String, String> last;   // last status read in this process, drawn at once on reopen
+
+    private void refreshStatus() {
+        if (st == null && last != null) { st = last; render(); }
+        bg.execute(() -> {
+            Map<String, String> s = Root.status();
+            ui.post(() -> {
+                boolean changed = st == null || !st.equals(s);
+                st = s;
+                if (!s.isEmpty()) last = s;
+                if (changed) render();
+            });
+        });
+    }
+
+    /** Runs a root action off the main thread, rereads status, and redraws once. */
+    private void act(java.util.function.BooleanSupplier r) {
+        notice = null;
+        bg.execute(() -> {
+            boolean ok = r.getAsBoolean();
+            Map<String, String> s = Root.status();
+            ui.post(() -> { st = s; last = s; notice = ok ? null : "That did not work. Check Palma's root access in Magisk."; render(); });
+        });
+    }
+
+    private int num(String k, int dflt) {
+        try { return Integer.parseInt(st.get(k)); } catch (Exception e) { return dflt; }
+    }
+
+    private boolean rootOk() { return st != null && "1".equals(st.get("root")); }
+
+    // ---- rendering ---------------------------------------------------------------------------
+
+    private void render() {
+        content.removeAllViews();
+        int n = pageCount();
+        if (page >= n) page = n - 1;
+        if (mode == MAIN) renderMain();
+        else if (mode == NETWORKS) renderNetworks();
+        else renderPassword();
+        footLeft.setText(n > 1 ? "Page " + (page + 1) + " of " + n : "");
+        footRight.setText(n > 1 && page < n - 1 ? "Vol Down: next page" : mode == MAIN ? "" : "Back: return");
+        renderRail(n);
+    }
+
+    private void renderRail(int n) {
+        rail.removeAllViews();
+        if (n < 2) return;   // a single page needs no rail
+        for (int i = 0; i < n; i++) {
+            FrameLayout cell = new FrameLayout(this);
+            TextView t = text(16, false);
+            t.setGravity(Gravity.CENTER);
+            t.setText(String.valueOf(i + 1));
+            boolean cur = i == page;
+            t.setTextColor(cur ? Color.WHITE : Color.BLACK);
+            t.setBackground(cur ? border(true) : border(false));
+            cell.addView(t, new FrameLayout.LayoutParams(dp(28), -1, Gravity.END));
+            final int target = i;
+            cell.setOnClickListener(v -> { page = target; render(); });
+            rail.addView(cell, new LinearLayout.LayoutParams(-1, 0, 1f));
+        }
+    }
+
+    private void header(String title) {
+        TextView h = text(34, false);
+        h.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        h.setText(title);
+        content.addView(h);
+        TextView sub = text(20, false);
+        sub.setText(notice != null ? notice : batteryLine() + ", " + DateFormat.format(DateFormat.is24HourFormat(this) ? "H:mm" : "h:mm", new Date()));
+        sub.setPadding(0, dp(4), 0, dp(16));
+        content.addView(sub);
+        content.addView(rule());
+    }
+
+    private String batteryLine() {
+        if (battery == null) return "Battery";
+        int level = battery.getIntExtra(BatteryManager.EXTRA_LEVEL, -1), scale = battery.getIntExtra(BatteryManager.EXTRA_SCALE, 100);
+        return "Battery " + (level * 100 / Math.max(scale, 1)) + "%";
+    }
+
+    private void renderMain() {
+        header(page == 0 ? "Palma" : page == 1 ? "Refresh and sleep" : "Device");
+        if (st == null) { statement(null, "Reading settings."); return; }
+        if (!rootOk()) {
+            statement(null, "Palma needs root to change these settings. Allow it in Magisk, then come back.");
+            row(button("Open Magisk", false, v -> launch(getPackageManager().getLaunchIntentForPackage("com.topjohnwu.magisk"))),
+                button("Try again", false, v -> refreshStatus()));
+            return;
+        }
+        if (page == 0) pageOne(); else if (page == 1) pageTwo(); else pageThree();
+    }
+
+    private void pageOne() {
+        boolean wifi = "1".equals(st.get("wifi")) || "2".equals(st.get("wifi"));
+        String ssid = st.get("ssid");
+        boolean bt = "1".equals(st.get("bt"));
+        statement("Wi-Fi", !wifi ? " is off." : ssid == null || ssid.isEmpty() ? " is on, not connected." : " is on, connected to " + ssid + ".");
+        if (wifi) row(button("Turn off", false, v -> act(() -> Root.wifi(false))),
+                      button("Choose network", false, v -> openNetworks()));
+        else row(button("Turn on", false, v -> act(() -> Root.wifi(true))));
+        content.addView(rule());
+
+        statement("Bluetooth", bt ? " is on." : " is off.");
+        row(bt ? button("Turn off", false, v -> act(() -> Root.bluetooth(false)))
+               : button("Turn on", false, v -> act(() -> Root.bluetooth(true))),
+            button("Devices", false, v -> launch(new Intent(Settings.ACTION_BLUETOOTH_SETTINGS))));
+        content.addView(rule());
+
+        int br = num("br", 0), ct = num("ct", 0);
+        statement("Front light", br == 0 ? " is off." : " is on.");
+        LinearLayout level = new LinearLayout(this);
+        level.setGravity(Gravity.CENTER_VERTICAL);
+        level.addView(button("Dimmer", false, v -> setLight(br - 2, ct)));
+        LinearLayout mid = new LinearLayout(this);
+        mid.setOrientation(LinearLayout.VERTICAL);
+        mid.setGravity(Gravity.CENTER);
+        TextView big = text(64, false);
+        big.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        big.setFontFeatureSettings("tnum");
+        big.setIncludeFontPadding(false);
+        big.setText(String.valueOf(br));
+        big.setGravity(Gravity.CENTER_HORIZONTAL);
+        TextView of = text(18, false);
+        of.setGravity(Gravity.CENTER_HORIZONTAL);
+        of.setText("of " + Root.BR_MAX);
+        mid.addView(big);
+        mid.addView(of);
+        level.addView(mid, new LinearLayout.LayoutParams(0, -2, 1f));
+        level.addView(button("Brighter", false, v -> setLight(br + 2, ct)));
+        LinearLayout.LayoutParams ll = new LinearLayout.LayoutParams(-1, -2);
+        ll.topMargin = dp(12);
+        content.addView(level, ll);
+
+        statement("Warmth", " " + ct + " of " + Root.CT_MAX);
+        row(button("Cooler", false, v -> setLight(br, ct - 3)),
+            button("Warmer", false, v -> setLight(br, ct + 3)),
+            br == 0 ? button("Light on", false, v -> setLight(prefs.getInt("last_br", 10), Math.max(ct, prefs.getInt("last_ct", 0))))
+                    : button("Light off", false, v -> setLight(0, 0)));
+        content.addView(rule());
+
+        boolean jumps = num("motion_wf", 0) == 0;
+        statement("Refresh", jumps ? ": the screen jumps when content moves." : ": moving content draws in black and white.");
+        row(button("Full refresh now", false, v -> act(Root::fullRefresh)),
+            button("Refresh modes", false, v -> { page = 1; render(); }));
+    }
+
+    private void setLight(int br, int ct) {
+        int b = Math.max(0, Math.min(Root.BR_MAX, br)), c = Math.max(0, Math.min(Root.CT_MAX, ct));
+        if (b > 0) prefs.edit().putInt("last_br", b).putInt("last_ct", c).apply();
+        act(() -> Root.light(b, c));
+    }
+
+    private void pageTwo() {
+        boolean jumps = num("motion_wf", 0) == 0;
+        statement("While scrolling", jumps ? ", the screen jumps to where content stops." : ", content draws in black and white, then once more in full.");
+        row(button("Jump", jumps, v -> act(() -> Root.prop("persist.boox.epdc.motion_wf", 0) & Root.prop("persist.boox.epdc.motion_clean_um", 0))),
+            button("Black and white", !jumps, v -> act(() -> Root.prop("persist.boox.epdc.motion_wf", 1) & Root.prop("persist.boox.epdc.motion_clean_um", 1))));
+        content.addView(rule());
+
+        boolean gentle = num("wf", 255) == 5;
+        statement("Updates", gentle ? " use the gentler waveform: less flashing, a little more ghosting." : " use the standard waveform.");
+        row(button("Standard", !gentle, v -> act(() -> Root.prop("persist.boox.epdc.wf", 255))),
+            button("Gentler", gentle, v -> act(() -> Root.prop("persist.boox.epdc.wf", 5))));
+        content.addView(rule());
+
+        boolean clean = num("clean_after", 0) > 0;
+        statement("Clean-up refresh", clean ? " flashes the screen after 10 updates, to clear ghosting." : " is off. Use Full refresh now when ghosting builds up.");
+        row(button("Off", !clean, v -> act(() -> Root.prop("persist.boox.epdc.clean_after", 0))),
+            button("After 10 updates", clean, v -> act(() -> Root.prop("persist.boox.epdc.clean_after", 10))));
+        content.addView(rule());
+
+        int min = Settings.System.getInt(getContentResolver(), Settings.System.SCREEN_OFF_TIMEOUT, 300000) / 60000;
+        statement("Screen sleeps", " after " + min + (min == 1 ? " minute." : " minutes."));
+        int[] opts = {1, 2, 5, 10, 30};
+        View[] bs = new View[opts.length];
+        for (int i = 0; i < opts.length; i++) {
+            final int m = opts[i];
+            bs[i] = button(m + " min", m == min, v -> act(() -> Root.sleepAfter(m)));
+        }
+        row(bs);
+    }
+
+    private void pageThree() {
+        boolean keys = prefs.getBoolean("page_keys", true);
+        statement("Volume keys", keys ? " turn pages. Hold Vol Up to open Palma." : " change the volume.");
+        row(button("Turn pages", keys, v -> { prefs.edit().putBoolean("page_keys", true).apply(); render(); }),
+            button("Volume", !keys, v -> { prefs.edit().putBoolean("page_keys", false).apply(); render(); }));
+        content.addView(rule());
+
+        boolean up = num("rotation", 3) != 1;
+        statement("Screen", up ? " is upright." : " is upside down.");
+        row(button("Upright", up, v -> act(() -> Root.rotation(3))),
+            button("Upside down", !up, v -> act(() -> Root.rotation(1))));
+        content.addView(rule());
+
+        ComponentName lock = new ComponentName(this, LockActivity.class);
+        int ls = getPackageManager().getComponentEnabledSetting(lock);
+        boolean clock = ls != PackageManager.COMPONENT_ENABLED_STATE_DISABLED;
+        statement("Clock page", clock ? " shows when the screen wakes." : " is off.");
+        row(button("On", clock, v -> setComponent(lock, true)),
+            button("Off", !clock, v -> setComponent(lock, false)));
+        content.addView(rule());
+
+        statement(null, "Everything else is in Android settings.");
+        row(button("All settings", false, v -> launch(new Intent(Settings.ACTION_SETTINGS))),
+            button("Display", false, v -> launch(new Intent(Settings.ACTION_DISPLAY_SETTINGS))),
+            button("Battery", false, v -> launch(new Intent(Intent.ACTION_POWER_USAGE_SUMMARY))),
+            button("Apps", false, v -> launch(new Intent(Settings.ACTION_APPLICATION_SETTINGS))));
+    }
+
+    private void setComponent(ComponentName c, boolean on) {
+        getPackageManager().setComponentEnabledSetting(c,
+                on ? PackageManager.COMPONENT_ENABLED_STATE_DEFAULT : PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+                PackageManager.DONT_KILL_APP);
+        render();
+    }
+
+    // ---- Wi-Fi networks ------------------------------------------------------------------------
+
+    private static final Pattern SCAN = Pattern.compile("^\\s*([0-9a-fA-F:]{17})\\s+(\\d+)\\s+(-?\\d+)\\S*\\s+\\S+\\s+(.*?)\\s+(\\[.*\\])\\s*$");
+
+    private void openNetworks() {
+        mode = NETWORKS;
+        page = 0;
+        nets = null;
+        notice = null;
+        render();
+        bg.execute(() -> {
+            String out = Root.scan();
+            Map<String, Net> best = new LinkedHashMap<>();
+            if (out != null) for (String line : out.split("\n")) {
+                Matcher m = SCAN.matcher(line);
+                if (!m.matches()) continue;
+                Net n = new Net();
+                n.ssid = m.group(4).trim();
+                n.rssi = Integer.parseInt(m.group(3));
+                String flags = m.group(5);
+                n.security = flags.contains("EAP") ? "enterprise" : flags.contains("PSK") ? "wpa2" : flags.contains("SAE") ? "wpa3" : "open";
+                if (n.ssid.isEmpty()) continue;
+                Net old = best.get(n.ssid);
+                if (old == null || n.rssi > old.rssi) best.put(n.ssid, n);
+            }
+            List<Net> list = new ArrayList<>(best.values());
+            list.sort((a, b) -> b.rssi - a.rssi);
+            ui.post(() -> { nets = list; render(); });
+        });
+    }
+
+    private void renderNetworks() {
+        header("Choose network");
+        if (nets == null) { statement(null, "Looking for networks."); return; }
+        if (nets.isEmpty()) {
+            statement(null, "No networks found.");
+            row(button("Look again", false, v -> openNetworks()));
+            return;
+        }
+        String cur = st == null ? null : st.get("ssid");
+        int from = page * ROWS_PER_PAGE, to = Math.min(nets.size(), from + ROWS_PER_PAGE);
+        for (int i = from; i < to; i++) {
+            Net n = nets.get(i);
+            LinearLayout r = new LinearLayout(this);
+            r.setGravity(Gravity.CENTER_VERTICAL);
+            TextView name = text(22, false);
+            name.setText(n.ssid);
+            name.setSingleLine(true);
+            name.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            TextView s = text(18, false);
+            s.setText(n.ssid.equals(cur) ? "Connected" : n.security.equals("open") ? "Open" : n.security.equals("enterprise") ? "Work login" : "Locked");
+            r.addView(name, new LinearLayout.LayoutParams(0, -2, 1f));
+            r.addView(s);
+            if (!n.ssid.equals(cur)) r.setOnClickListener(v -> pick(n));
+            content.addView(r, new LinearLayout.LayoutParams(-1, dp(64)));
+            content.addView(rule());
+        }
+        row(button("Look again", false, v -> openNetworks()),
+            button("Android Wi-Fi", false, v -> launch(new Intent(Settings.ACTION_WIFI_SETTINGS))));
+    }
+
+    private void pick(Net n) {
+        if (n.security.equals("enterprise")) { launch(new Intent(Settings.ACTION_WIFI_SETTINGS)); return; }
+        if (n.security.equals("open")) { join(n, ""); return; }
+        joining = n;
+        showPassword = false;
+        mode = PASSWORD;
+        render();
+    }
+
+    private void renderPassword() {
+        header("Join network");
+        statement(joining.ssid, " needs a password.");
+        EditText pw = new EditText(this);
+        pw.setTextSize(TypedValue.COMPLEX_UNIT_SP, 24);
+        pw.setTextColor(Color.BLACK);
+        pw.setBackground(border(false));
+        pw.setPadding(dp(14), dp(12), dp(14), dp(12));
+        pw.setSingleLine(true);
+        pw.setInputType(InputType.TYPE_CLASS_TEXT | (showPassword ? InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD : InputType.TYPE_TEXT_VARIATION_PASSWORD));
+        pw.setTypeface(Typeface.create("sans-serif", Typeface.NORMAL));
+        GradientDrawable caret = new GradientDrawable();
+        caret.setColor(Color.BLACK);
+        caret.setSize(dp(2), 1);
+        pw.setTextCursorDrawable(caret);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, dp(60));
+        lp.topMargin = dp(12);
+        content.addView(pw, lp);
+        row(button("Connect", false, v -> join(joining, pw.getText().toString())),
+            button(showPassword ? "Hide password" : "Show password", false, v -> { showPassword = !showPassword; String t = pw.getText().toString(); render(); restore(t); }),
+            button("Cancel", false, v -> onBackPressed()));
+        pw.requestFocus();
+    }
+
+    private void restore(String t) {
+        for (int i = 0; i < content.getChildCount(); i++)
+            if (content.getChildAt(i) instanceof EditText) { EditText e = (EditText) content.getChildAt(i); e.setText(t); e.setSelection(t.length()); }
+    }
+
+    private void join(Net n, String password) {
+        mode = MAIN;
+        page = 0;
+        notice = "Connecting to " + n.ssid;
+        render();
+        bg.execute(() -> {
+            Root.connect(n.ssid, n.security, password);
+            Map<String, String> s = null;
+            for (int i = 0; i < 10; i++) {
+                try { Thread.sleep(1500); } catch (InterruptedException e) { return; }
+                s = Root.status();
+                if (n.ssid.equals(s.get("ssid"))) break;
+            }
+            final Map<String, String> fin = s;
+            ui.post(() -> {
+                st = fin;
+                notice = fin != null && n.ssid.equals(fin.get("ssid")) ? "Connected to " + n.ssid : "Could not connect to " + n.ssid + ". Check the password.";
+                render();
+            });
+        });
+    }
+
+    // ---- building blocks -------------------------------------------------------------------
+
+    /** Bold label followed by its state, as one sentence. */
+    private void statement(String label, String rest) {
+        TextView t = text(24, false);
+        SpannableStringBuilder s = new SpannableStringBuilder();
+        if (label != null) {
+            s.append(label);
+            s.setSpan(new StyleSpan(Typeface.BOLD), 0, label.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        }
+        s.append(rest);
+        t.setText(s);
+        t.setLineSpacing(0, 1.15f);
+        t.setPadding(0, dp(20), 0, 0);
+        content.addView(t);
+    }
+
+    private void row(View... buttons) {
+        FlowRow r = new FlowRow(this, dp(10));
+        for (View b : buttons) r.addView(b);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+        lp.topMargin = dp(14);
+        lp.bottomMargin = dp(20);
+        content.addView(r, lp);
+    }
+
+    private TextView button(String label, boolean selected, View.OnClickListener l) {
+        TextView b = text(20, false);
+        b.setText(label);
+        b.setGravity(Gravity.CENTER);
+        b.setMinHeight(dp(52));
+        b.setMinWidth(dp(52));
+        b.setPadding(dp(12), 0, dp(12), 0);
+        b.setSelected(selected);
+        b.setBackground(pressable());
+        b.setTextColor(new ColorStateList(
+                new int[][] {{android.R.attr.state_selected}, {}},
+                new int[] {Color.WHITE, Color.BLACK}));
+        b.setOnClickListener(l);
+        b.setLayoutParams(new ViewGroup.LayoutParams(-2, dp(52)));
+        return b;
+    }
+
+    /** Outlined; black when selected (the reversed plate). No pressed state: each would be an extra e-ink update. */
+    private StateListDrawable pressable() {
+        StateListDrawable d = new StateListDrawable();
+        d.addState(new int[] {android.R.attr.state_selected}, new ColorDrawable(Color.BLACK));
+        d.addState(new int[] {}, border(false));
+        d.setExitFadeDuration(0);
+        d.setEnterFadeDuration(0);
+        return d;
+    }
+
+    private GradientDrawable border(boolean filled) {
+        GradientDrawable g = new GradientDrawable();
+        g.setColor(filled ? Color.BLACK : Color.WHITE);
+        g.setStroke(1, Color.BLACK);
+        return g;
+    }
+
+    private View rule() {
+        View v = new View(this);
+        v.setBackgroundColor(Color.BLACK);
+        v.setLayoutParams(new LinearLayout.LayoutParams(-1, 1));
+        return v;
+    }
+
+    private TextView text(int sp, boolean bold) {
+        TextView t = new TextView(this);
+        t.setTextColor(Color.BLACK);
+        t.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp);
+        t.setTypeface(Typeface.create("sans-serif", bold ? Typeface.BOLD : Typeface.NORMAL));
+        return t;
+    }
+
+    private void launch(Intent i) {
+        if (i == null) return;
+        try { startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); } catch (RuntimeException e) { notice = "Not available on this device"; render(); }
+    }
+
+    private int dp(int v) { return Math.round(v * getResources().getDisplayMetrics().density); }
+}

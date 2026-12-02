@@ -62,8 +62,30 @@ public class PagerService extends AccessibilityService {
         if (k != KeyEvent.KEYCODE_VOLUME_DOWN && k != KeyEvent.KEYCODE_VOLUME_UP) return false;
         AudioManager am = getSystemService(AudioManager.class);
         if (am != null && (am.isMusicActive() || am.getMode() != AudioManager.MODE_NORMAL)) return false;
-        if (e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0) page(k == KeyEvent.KEYCODE_VOLUME_DOWN);
+        if (!getSharedPreferences("palma", MODE_PRIVATE).getBoolean("page_keys", true)) return false;
+        if (inPalma()) return false;   // Palma turns its own pages
+        if (k == KeyEvent.KEYCODE_VOLUME_DOWN) {
+            if (e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0) page(true);
+            return true;
+        }
+        // Vol Up: a short press turns back one page, a hold of 0.6 s opens Palma (decided on release).
+        if (e.getAction() == KeyEvent.ACTION_UP) {
+            if (e.getEventTime() - e.getDownTime() >= 600) openPalma();
+            else page(false);
+        }
         return true;
+    }
+
+    private boolean inPalma() {
+        AccessibilityNodeInfo r = getRootInActiveWindow();
+        return r != null && getPackageName().contentEquals(r.getPackageName() == null ? "" : r.getPackageName());
+    }
+
+    private void openPalma() {
+        try {
+            startActivity(new Intent(this, SettingsActivity.class)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_NO_ANIMATION | Intent.FLAG_ACTIVITY_REORDER_TO_FRONT));
+        } catch (RuntimeException ex) { android.util.Log.w("palma-pager", "Palma not opened", ex); }
     }
 
     private void page(boolean forward) {

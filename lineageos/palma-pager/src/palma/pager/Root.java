@@ -1,0 +1,119 @@
+package palma.pager;
+
+import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
+import java.util.HashMap;
+import java.util.Map;
+
+/**
+ * The only place Palma uses root. Every command is built here from fixed text plus checked values;
+ * user text (Wi-Fi name and password) is single-quoted. Runs through Magisk's su, which asks once.
+ */
+final class Root {
+    private Root() {}
+
+    static final String BL_BR = "/sys/class/backlight/onyx_bl_br/brightness";   // 0..28
+    static final String BL_CT = "/sys/class/backlight/onyx_bl_ct/brightness";   // 0..24 (warmth)
+    static final int BR_MAX = 28, CT_MAX = 24;
+
+    /** Runs a script as root; returns stdout, or null when su is missing or refused. */
+    static String run(String script) {
+        for (String su : new String[] {"su", "/debug_ramdisk/su", "/system/bin/su"}) {
+            try {
+                Process p = new ProcessBuilder(su).redirectErrorStream(true).start();
+                try (OutputStream o = p.getOutputStream()) {
+                    o.write((script + "\nexit\n").getBytes(StandardCharsets.UTF_8));
+                }
+                String out = read(p.getInputStream());
+                int rc = p.waitFor();
+                return rc == 0 ? out : null;   // refused by Magisk, or the command failed
+            } catch (Exception ignored) {
+                // try the next su path
+            }
+        }
+        return null;
+    }
+
+    private static String read(InputStream in) throws java.io.IOException {
+        ByteArrayOutputStream b = new ByteArrayOutputStream();
+        byte[] buf = new byte[4096];
+        int n;
+        while ((n = in.read(buf)) > 0) b.write(buf, 0, n);
+        return b.toString("UTF-8");
+    }
+
+    static String q(String s) { return "'" + s.replace("'", "'\\''") + "'"; }
+
+    /** One root call that reads everything the main pages show, as key=value lines. */
+    static Map<String, String> status() {
+        String out = run(
+                "echo wifi=$(settings get global wifi_on)\n" +
+                "echo ssid=$(cmd wifi status 2>/dev/null | sed -n 's/.*SSID: \"\\([^\"]*\\)\".*/\\1/p' | head -1)\n" +
+                "echo bt=$(settings get global bluetooth_on)\n" +
+                "echo br=$(cat " + BL_BR + ")\n" +
+                "echo ct=$(cat " + BL_CT + ")\n" +
+                "echo motion=$(getprop persist.boox.epdc.motion)\n" +
+                "echo motion_wf=$(getprop persist.boox.epdc.motion_wf)\n" +
+                "echo wf=$(getprop persist.boox.epdc.wf)\n" +
+                "echo clean_after=$(getprop persist.boox.epdc.clean_after)\n" +
+                "echo rotation=$(settings get system user_rotation)\n");
+        Map<String, String> m = new HashMap<>();
+        if (out == null || !out.contains("wifi=")) return m;
+        for (String line : out.split("\n")) {
+            int i = line.indexOf('=');
+            if (i > 0) m.put(line.substring(0, i).trim(), line.substring(i + 1).trim());
+        }
+        m.put("root", "1");
+        return m;
+    }
+
+    static boolean wifi(boolean on) { return run("svc wifi " + (on ? "enable" : "disable")) != null; }
+    static boolean bluetooth(boolean on) { return run("svc bluetooth " + (on ? "enable" : "disable")) != null; }
+
+    static boolean light(int br, int ct) {
+        br = Math.max(0, Math.min(BR_MAX, br));
+        ct = Math.max(0, Math.min(CT_MAX, ct));
+        return run("echo " + br + " > " + BL_BR + "\necho " + ct + " > " + BL_CT) != null;
+    }
+
+    /** Shim properties: only these names and these values. */
+    static boolean prop(String name, int value) {
+        boolean ok;
+        switch (name) {
+            case "persist.boox.epdc.motion_wf": ok = value == 0 || value == 1; break;
+            case "persist.boox.epdc.motion_clean_um": ok = value == 0 || value == 1; break;
+            case "persist.boox.epdc.wf": ok = value == 255 || value == 5; break;
+            case "persist.boox.epdc.clean_after": ok = value == 0 || value == 10; break;
+            default: ok = false;
+        }
+        return ok && run("setprop " + name + " " + value) != null;
+    }
+
+    static boolean fullRefresh() {
+        return run("setprop sys.boox.epdc.force $(( $(getprop sys.boox.epdc.force) + 1 ))") != null;
+    }
+
+    static boolean sleepAfter(int minutes) {
+        if (minutes != 1 && minutes != 2 && minutes != 5 && minutes != 10 && minutes != 30) return false;
+        return run("settings put system screen_off_timeout " + (minutes * 60000)) != null;
+    }
+
+    /** 3 = upright portrait on this panel, 1 = upside down. Kept across boots by palma-gsi-fixes. */
+    static boolean rotation(int r) {
+        if (r != 1 && r != 3) return false;
+        return run("setprop persist.palma.rotation " + r + "\nwm user-rotation lock " + r) != null;
+    }
+
+    static String scan() {
+        return run("cmd wifi start-scan >/dev/null 2>&1; sleep 3; cmd wifi list-scan-results");
+    }
+
+    /** security: "open", "wpa2" or "wpa3". */
+    static String connect(String ssid, String security, String password) {
+        if (!security.equals("open") && !security.equals("wpa2") && !security.equals("wpa3")) return null;
+        String cmd = "cmd wifi connect-network " + q(ssid) + " " + security + (security.equals("open") ? "" : " " + q(password));
+        return run(cmd + " 2>&1");
+    }
+}
