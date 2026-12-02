@@ -139,7 +139,9 @@ Rather than patching phone apps, use apps made for e-ink:
 
 | App | Source | Notes |
 |---|---|---|
-| [Olauncher](https://f-droid.org/packages/app.olauncher/) | F-Droid | Home screen. Text only. `adb shell cmd role add-role-holder android.app.role.HOME app.olauncher 0` |
+| [inkOS](https://github.com/gezimos/inkOS) | GitHub releases (check the asset's SHA-256 digest) | Home screen made for e-ink: text, paged, no internet permission. `adb shell cmd role add-role-holder android.app.role.HOME app.inkos 0` |
+| [Olauncher](https://f-droid.org/packages/app.olauncher/) | F-Droid | Simpler text-only home screen (fallback) |
+| [Fossify File Manager](https://f-droid.org/packages/org.fossify.filemanager/) | F-Droid | Files. Pick the black-and-white theme in its settings |
 | [KOReader](https://f-droid.org/packages/org.koreader.launcher.fdroid/) | F-Droid (arm64 build) | Reader with real pages. See below |
 | [EinkBro](https://f-droid.org/packages/info.plateaukao.einkbro/) | F-Droid | Browser with page buttons. Works as is |
 | NeoReader, Dictionary | your own Boox system | See below |
@@ -161,6 +163,8 @@ adb shell appops set --uid org.koreader.launcher.fdroid MANAGE_EXTERNAL_STORAGE 
 - **NeoReader and Dictionary need repacking.** Their v1 signatures claim a v2 signature that isn't there (Android only checks this for non-system apps), and their APKs carry no native code: on Boox they ran 64-bit and loaded their libraries from `/system/lib64`. Repack each one: remove the `META-INF` signature files and `lib/armeabi-v7a/wrap.sh`, add the libraries it loads (the `System.loadLibrary` names plus their non-NDK `NEEDED` dependencies, taken from stock `system/lib64` in your `super` backup) under `lib/arm64-v8a/` stored uncompressed, then `zipalign -P 16` and sign with your own key. NeoReader needs 37 libraries (including Boox's `libc++.so`), Dictionary 20.
 - Their Boox-specific e-ink calls find no Boox framework and are skipped; the e-ink module handles refresh for them like any other app.
 - Reinstall [`modules/palma-hosts`](../modules/palma-hosts) ([guide 2](02-debloat-and-block.md)) before using them online: the LineageOS wipe removes it.
+
+**Lock screen.** Android's lock screen can't be replaced by an app, so remove the PIN (Settings → Security → Screen lock → None) and use the clock page in [`palma-pager`](../lineageos/palma-pager): time, date and battery in black on white, tap to open. The pager service puts it on top when the screen turns off, so it is already there at wake. Turn it off with `adb shell pm disable palma.pager/.LockActivity`. With a PIN kept, it shows over Android's lock screen and a tap brings up the PIN pad.
 
 **Don't launch apps with `adb shell monkey`** while testing: it turns auto-rotate back on. Use `adb shell am start -n <package>/<activity>`.
 
@@ -185,6 +189,7 @@ edl.py reset
 
 ## Not done yet
 
-- **Lock screen:** the light grey scrim stays.
+- **Lock screen with a PIN:** Android's own lock screen keeps its light grey scrim.
+- **Settings:** an e-ink settings app (Wi-Fi, light, battery, refresh mode) is planned.
 - **Battery and standby:** behaviour not measured yet.
 - **NeoReader:** no library or icon without the Boox launcher.

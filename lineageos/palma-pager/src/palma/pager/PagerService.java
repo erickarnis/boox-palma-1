@@ -2,6 +2,12 @@ package palma.pager;
 
 import android.accessibilityservice.AccessibilityService;
 import android.accessibilityservice.GestureDescription;
+import android.content.BroadcastReceiver;
+import android.content.ComponentName;
+import android.content.Context;
+import android.content.Intent;
+import android.content.IntentFilter;
+import android.content.pm.PackageManager;
 import android.graphics.Path;
 import android.graphics.Rect;
 import android.media.AudioManager;
@@ -24,6 +30,31 @@ public class PagerService extends AccessibilityService {
 
     @Override public void onAccessibilityEvent(AccessibilityEvent event) {}
     @Override public void onInterrupt() {}
+
+    /** At screen-off, put the e-ink clock page on top so it is what the panel shows at wake.
+     *  Off with: adb shell pm disable palma.pager/.LockActivity */
+    private final BroadcastReceiver screenOff = new BroadcastReceiver() {
+        @Override public void onReceive(Context c, Intent i) {
+            ComponentName lock = new ComponentName(c, LockActivity.class);
+            int st = getPackageManager().getComponentEnabledSetting(lock);
+            if (st == PackageManager.COMPONENT_ENABLED_STATE_DISABLED || st == PackageManager.COMPONENT_ENABLED_STATE_DISABLED_USER) return;
+            Intent a = new Intent().setComponent(lock)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_NO_ANIMATION | Intent.FLAG_ACTIVITY_REORDER_TO_FRONT);
+            try { startActivity(a); } catch (RuntimeException e) { android.util.Log.w("palma-pager", "lock page not started", e); }
+        }
+    };
+
+    @Override
+    protected void onServiceConnected() {
+        super.onServiceConnected();
+        registerReceiver(screenOff, new IntentFilter(Intent.ACTION_SCREEN_OFF));
+    }
+
+    @Override
+    public void onDestroy() {
+        try { unregisterReceiver(screenOff); } catch (IllegalArgumentException ignored) {}
+        super.onDestroy();
+    }
 
     @Override
     protected boolean onKeyEvent(KeyEvent e) {
