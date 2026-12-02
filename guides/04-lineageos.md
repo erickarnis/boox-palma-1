@@ -164,7 +164,7 @@ adb shell appops set --uid org.koreader.launcher.fdroid MANAGE_EXTERNAL_STORAGE 
 - Their Boox-specific e-ink calls find no Boox framework and are skipped; the e-ink module handles refresh for them like any other app.
 - Reinstall [`modules/palma-hosts`](../modules/palma-hosts) ([guide 2](02-debloat-and-block.md)) before using them online: the LineageOS wipe removes it.
 
-**Lock screen.** Android's lock screen can't be replaced by an app, so remove the PIN (Settings → Security → Screen lock → None) and use the clock page in [`palma-pager`](../lineageos/palma-pager): time, date and battery in black on white, tap to open. The pager service puts it on top when the screen turns off, so it is already there at wake. Turn it off with `adb shell pm disable palma.pager/.LockActivity`. With a PIN kept, it shows over Android's lock screen and a tap brings up the PIN pad.
+**Lock screen.** Android's lock screen can't be replaced by an app, so remove the PIN (Settings → Security → Screen lock → None), turn off the swipe screen too (`adb shell locksettings set-disabled true`), and use the clock page in [`palma-pager`](../lineageos/palma-pager): time, date and battery in black on white, tap to open. The pager service puts it on top when the screen turns off, so it is already there at wake. Turn it off with `adb shell pm disable palma.pager/.LockActivity`. With a PIN kept, it shows over Android's lock screen and a tap brings up the PIN pad.
 
 **Don't launch apps with `adb shell monkey`** while testing: it turns auto-rotate back on. Use `adb shell am start -n <package>/<activity>`.
 
