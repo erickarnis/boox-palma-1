@@ -1,0 +1,24 @@
+127.0.0.1       localhost
+::1             ip6-localhost
+
+# Boox / Tencent / Aliyun telemetry and crash reporting
+0.0.0.0 log.boox.com
+:: log.boox.com
+0.0.0.0 en-log.boox.com
+:: en-log.boox.com
+0.0.0.0 mta.qq.com
+:: mta.qq.com
+0.0.0.0 pingma.qq.com
+:: pingma.qq.com
+0.0.0.0 bugly.qq.com
+:: bugly.qq.com
+0.0.0.0 android.bugly.qq.com
+:: android.bugly.qq.com
+0.0.0.0 astat.bugly.qcloud.com
+:: astat.bugly.qcloud.com
+0.0.0.0 adash.man.aliyuncs.com
+:: adash.man.aliyuncs.com
+
+# Boox OTA (remove these two lines to allow update checks)
+0.0.0.0 firmware-us.boox.com
+:: firmware-us.boox.com

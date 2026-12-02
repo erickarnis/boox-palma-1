@@ -1,0 +1,40 @@
+diff --git a/app/src/main/res/values-v31/colors.xml b/app/src/main/res/values-v31/colors.xml
+new file mode 100644
+index 0000000..61cfa97
+--- /dev/null
++++ b/app/src/main/res/values-v31/colors.xml
+@@ -0,0 +1,10 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!-- Material dynamic palette colours exist only on Android 12+ (API 31). -->
++<resources>
++    <color name="colorSurfaceContainer">@color/m3_ref_palette_dynamic_neutral94</color>
++    <color name="colorSurfaceContainerLow">@color/m3_ref_palette_dynamic_neutral96</color>
++    <color name="colorSurfaceContainerHigh">@color/m3_ref_palette_dynamic_neutral92</color>
++    <color name="colorSurfaceContainerHighest">@color/m3_ref_palette_dynamic_neutral90</color>
++    <color name="colorSurfaceDim">@color/m3_ref_palette_dynamic_neutral98</color>
++    <color name="colorSurfaceBright">@color/m3_ref_palette_dynamic_neutral87</color>
++</resources>
+diff --git a/app/src/main/res/values/colors.xml b/app/src/main/res/values/colors.xml
+index d131a88..dcbb352 100644
+--- a/app/src/main/res/values/colors.xml
++++ b/app/src/main/res/values/colors.xml
+@@ -28,13 +28,13 @@
+     <color name="colorInverseSurface">#333333</color>
+     <color name="colorPrimaryInverse">#555555</color>
+ 
+-    <color name="colorSurfaceContainer">@color/m3_ref_palette_dynamic_neutral94</color>
+-    <color name="colorSurfaceContainerLow">@color/m3_ref_palette_dynamic_neutral96</color>
+-    <color name="colorSurfaceContainerHigh">@color/m3_ref_palette_dynamic_neutral92</color>
++    <color name="colorSurfaceContainer">@color/m3_ref_palette_neutral94</color>
++    <color name="colorSurfaceContainerLow">@color/m3_ref_palette_neutral96</color>
++    <color name="colorSurfaceContainerHigh">@color/m3_ref_palette_neutral92</color>
+     <color name="colorSurfaceContainerLowest">@color/colorOnPrimary</color>
+-    <color name="colorSurfaceContainerHighest">@color/m3_ref_palette_dynamic_neutral90</color>
+-    <color name="colorSurfaceDim">@color/m3_ref_palette_dynamic_neutral98</color>
+-    <color name="colorSurfaceBright">@color/m3_ref_palette_dynamic_neutral87</color>
++    <color name="colorSurfaceContainerHighest">@color/m3_ref_palette_neutral90</color>
++    <color name="colorSurfaceDim">@color/m3_ref_palette_neutral98</color>
++    <color name="colorSurfaceBright">@color/m3_ref_palette_neutral87</color>
+ 
+     <!-- Material Design Colors -->
+     <color name="md_black_1000">#000000</color>

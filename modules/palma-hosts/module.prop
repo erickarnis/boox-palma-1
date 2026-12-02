@@ -1,0 +1,6 @@
+id=palma-hosts
+name=Palma hosts block
+version=1
+versionCode=1
+author=erickarnis
+description=Blocks Boox/Tencent telemetry and Boox OTA hosts via /system/etc/hosts. Remove this module to undo.

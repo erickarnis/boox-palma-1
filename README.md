@@ -1,0 +1,51 @@
+# Boox Palma (1st gen) — backup, root, and beyond
+
+Notes, guides, and small tools for the **original Boox Palma** (2023/24, not the Palma 2). They come from rooting one device end to end, with every step checked.
+
+**Long-term goal:** run a current Android (LineageOS GSI) on the Palma while keeping the useful parts of Boox's software: e-ink refresh control, NeoReader, and the per-app refresh modes.
+
+## Device facts (verified on a Palma 1)
+
+| | |
+|---|---|
+| SoC | Qualcomm SM6115 "bengal" (Snapdragon 662), HWID `0x0014d0e1` |
+| Firmware | Boox 4.0.2 (`2025-06-17_20-38_4.0.2-rel_0617_d4b9d37036`), Android 11, patch 2024-02-01 |
+| Storage | UFS (SK hynix), 6 LUNs, 4096-byte sectors |
+| Partitions | A/B slots, dynamic partitions (`super`), no `init_boot`/`vendor_boot` |
+| Bootloader | Ships **unlocked** (`verifiedbootstate=orange`, `flash.locked=0`) but has no fastboot flashing; EDL is the only write path |
+| Secure boot | Unfused (Qualcomm test-key PK hash), so the stock bkerler SDM662 loader works |
+| Display | 824×1648 e-ink, Onyx software EPDC (`CONFIG_FB_ONYX_SOFTWARE_EPDC_SDM662_PERF`) |
+
+The original Palma never got Boox firmware 4.1 (Boox's 4.1 rollout named the Palma 2 / 2 Pro), so 4.0.2 is the last firmware.
+
+## Guides
+
+1. [Full backup over EDL, then Magisk root](guides/01-backup-and-root.md)
+2. [Debloat and block telemetry](guides/02-debloat-and-block.md)
+3. [LSPosed (Vector) and OnyxTweaks on Android 11](guides/03-lsposed-onyxtweaks.md)
+
+## Research
+
+- [How Boox drives the e-ink screen, the sleep screen, and network hosts](research/boox-internals.md)
+- [Route to a newer Android](research/newer-android.md)
+
+## Files
+
+- [`modules/palma-hosts/`](modules/palma-hosts) — Magisk module that blocks Boox/Tencent telemetry and the Boox OTA host
+- [`patches/onyxtweaks-android11.patch`](patches/onyxtweaks-android11.patch) — makes OnyxTweaks' settings app start on Android 11
+
+## Ground rules
+
+- Back up **every** partition except `userdata` before writing anything. The backup holds device-unique data (`persist`, `modemst1/2`, `fsg`, `devinfo`…). Keep it private.
+- Never write the bootloader-chain partitions (`xbl*`, `abl*`, `tz*`, `rpm*`, `hyp*`, `devcfg*`…).
+- Write one partition at a time, then read it back and compare hashes.
+- Nothing here contains Boox's code. Research notes describe it in our own words.
+
+## Credits
+
+- [bkerler/edl](https://github.com/bkerler/edl) and its Loaders
+- [topjohnwu/Magisk](https://github.com/topjohnwu/Magisk)
+- [JingMatrix/Vector](https://github.com/JingMatrix/Vector) (formerly LSPosed)
+- [timschneeb/OnyxTweaks](https://github.com/timschneeb/OnyxTweaks)
+- [jdkruzr/BooxPalma2RootGuide](https://github.com/jdkruzr/BooxPalma2RootGuide) — same method on the Palma 2
+- [jonaseck2/boox-note5](https://github.com/jonaseck2/boox-note5) — LineageOS on a Note5, same SoC and Boox build
