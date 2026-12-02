@@ -80,6 +80,7 @@ On macOS, set `COPYFILE_DISABLE=1` for `tar`. Otherwise hidden `._*` files end u
 adb shell wm user-rotation lock 3                # 270°: upright portrait on the tested unit (1 is upside down)
 adb shell wm fixed-to-user-rotation enabled      # ignore apps asking for the natural (landscape) orientation
 adb shell wm density 260                          # 300 dpi leaves dialogs wider than the 439 dp portrait screen
+adb shell cmd overlay enable-exclusive --category com.android.internal.systemui.navbar.gestural   # gesture nav: the 3-button bar sits on the left in this rotation and pushes apps right
 adb shell svc power stayon true                   # optional while testing: no commits while the display sleeps
 ```
 
