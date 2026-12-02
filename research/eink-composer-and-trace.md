@@ -36,9 +36,10 @@ During normal use and mode switches, SurfaceFlinger sent **only** control ioctls
 
 | ioctl | Values | Meaning (observed) |
 |---|---|---|
-| `0x7006` | 2 / 4 | 2 when entering normal mode, 4 when entering speed modes |
-| `0x7024` | 0 / 1 / 2 | changes between Balanced / Fast / Ultrafast while the waveform stays `0x4`. Exact mapping not yet pinned; guess: dither or contrast level |
+| `0x7006` | 2 / 4 | 2 = normal (HD), 4 = speed modes. In HD mode it also flips to 4 briefly while scrolling (guess: automatic fast-while-scrolling) |
+| `0x7024` | 0 / 1 / 2 | speed level: **0 = Balanced, 1 = Fast, 2 = Ultrafast**. Per-frame waveform and flags are the same for all three (`0x4` / `0x2000`), so the level is applied in the driver |
 | `0x700a` | 0 / 1 | unknown |
+| `0x7025`, `0x7009` | 1/0/3, 0 | unknown |
 | `0x720f`, `0x7211`, `0x7210`, `0x7310` | 1, 0x80, 0 | unknown, sent around mode changes |
 
 ### DRM plane properties per frame (plane object 65)
@@ -67,7 +68,6 @@ Constants to change for the Palma: panel 1648×824 (the composer keeps its own c
 
 ## Open questions
 
-- The exact `0x7024` ↔ Balanced/Fast/Ultrafast mapping.
 - What prop 52 is.
 - Whether the kernel clears the update count between commits.
 - What the composer command `0x08010000` is for (it stores a 64-bit value).
