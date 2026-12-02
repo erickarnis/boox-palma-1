@@ -165,7 +165,7 @@ adb shell appops set --uid org.koreader.launcher.fdroid MANAGE_EXTERNAL_STORAGE 
 - Reinstall [`modules/palma-hosts`](../modules/palma-hosts) ([guide 2](02-debloat-and-block.md)) before using them online: the LineageOS wipe removes it.
 
 **Settings: Palma.** [`lineageos/palma-pager`](../lineageos/palma-pager) is also an e-ink settings app, "Palma" in the app list (or hold Vol Up anywhere). Each setting is one sentence of state with its buttons beside it, black on white, in pages turned with the volume keys:
-- Page 1: Wi-Fi (on/off, choose a network and type its password), Bluetooth, front light (Boox brightness 0–28 and warmth 0–24, which Android's own brightness slider doesn't reach; tap a level in each scale, 1 is the dimmest before off, 24 the warmest), refresh (full refresh now).
+- Page 1: Wi-Fi (on/off, choose a network and type its password), Bluetooth, front light (Boox brightness 0–28 and warmth 0–24, which Android's own brightness slider doesn't reach; tap a level in each scale, 1 is the dimmest before off, 24 the warmest; [`palma-gsi-fixes`](../lineageos/modules/palma-gsi-fixes) sets the light at boot from `persist.palma.light.br` / `.ct`, default 1 and 24), refresh (full refresh now).
 - Page 2: scrolling mode (jump or black and white), waveform, clean-up refresh, sleep timeout.
 - Page 3: volume keys, screen upright or upside down, clock page on/off, links into Android settings.
 
