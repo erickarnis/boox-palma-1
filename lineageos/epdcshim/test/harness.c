@@ -42,6 +42,7 @@ static void draw(u32 h, int x, int y, u32 v) { unsigned char *m = mmap(0, 1664*4
 int main(void) {
     real_commit = mock_commit; real_drm_ioctl = (ioctl_fn)mock_ioctl;
     setp("persist.boox.epdc.period_us", "20000");
+    setp("persist.boox.epdc.motion", "0");   /* tests 1-14 send frames back to back */
     addfb(100, 1, 1648, 824);
     assert(fb_lookup(100) && fb_lookup(100)->dfd >= 0);
     int r = drmModeAtomicCommit(3, sdm_req(100, 0), 0x500, 0);   /* TEST_ONLY */
@@ -84,4 +85,33 @@ int main(void) {
     setp("persist.boox.epdc.enable", "1");
     setp("persist.boox.epdc.own_commit", "1"); setp("sys.boox.epdc.force", "2"); int c0 = commits; usleep(600000);
     assert(commits > c0 && last_cnt == 1 && g_upd[0].update_mode == 1); printf("ok 14 idle own_commit carries the pending full refresh\n");
+    setp("persist.boox.epdc.own_commit", "0"); usleep(300000);
+    setp("persist.boox.epdc.motion", "1"); setp("persist.boox.epdc.motion_clean_ms", "100"); setp("persist.boox.epdc.motion_wf", "1");
+    draw(1, 100, 100, 0xff111111); drmModeAtomicCommit(3, sdm_req(100, 1), 0x600, 0);
+    assert(last_cnt == 1 && g_upd[0].waveform_mode == 0xff); printf("ok 15 first frame of a gesture: normal wf 0xff\n");
+    draw(1, 120, 400, 0xff222222); drmModeAtomicCommit(3, sdm_req(100, 1), 0x600, 0);
+    assert(last_cnt == 1 && g_upd[0].waveform_mode == 1 && g_upd[0].flags == 0 && g_mdirty); u32 fl_ = g_upd[0].left, ft = g_upd[0].top, fr = fl_ + g_upd[0].width, fb = ft + g_upd[0].height;
+    printf("ok 16 next frame within motion_ms: fast wf 1 rect %u,%u-%u,%u\n", fl_, ft, fr, fb);
+    usleep(300000); assert(g_pend_mclean);
+    drmModeAtomicCommit(3, sdm_req(100, 1), 0x600, 0);
+    assert(last_cnt == 1 && g_upd[0].waveform_mode == 0xff && g_upd[0].update_mode == 0 && g_upd[0].left == fl_ && g_upd[0].top == ft && g_upd[0].left + g_upd[0].width == fr && !g_pend_mclean && !g_mdirty);
+    printf("ok 17 after idle: motion clean normal wf um 0 on the fast-drawn rect\n");
+    usleep(200000); drmModeAtomicCommit(3, sdm_req(100, 1), 0x600, 0); assert(last_cnt == 0); printf("ok 18 then quiet: CNT=0\n");
+    setp("sys.boox.epdc.scheme", "4"); usleep(200000); drmModeAtomicCommit(3, sdm_req(100, 1), 0x600, 0);
+    draw(1, 140, 140, 0xff333333); drmModeAtomicCommit(3, sdm_req(100, 1), 0x600, 0);
+    assert(g_upd[0].waveform_mode == 4 && !g_mdirty); printf("ok 19 scheme 4: A2 as before, no motion path\n");
+    setp("sys.boox.epdc.scheme", "2"); setp("persist.boox.epdc.motion_wf", "0"); usleep(300000);
+    drmModeAtomicCommit(3, sdm_req(100, 1), 0x600, 0);   /* scheme change: full refresh */
+    usleep(300000); draw(1, 200, 200, 0xff444444); drmModeAtomicCommit(3, sdm_req(100, 1), 0x600, 0);
+    assert(last_cnt == 1 && g_upd[0].waveform_mode == 0xff); u32 mk0 = g_upd[0].update_marker;
+    draw(1, 300, 600, 0xff555555); drmModeAtomicCommit(3, sdm_req(100, 1), 0x600, 0);
+    assert(last_cnt == 0 && g_mdirty && g_upd[0].update_marker == mk0); printf("ok 20 skip mode: moving frame sends CNT=0, area remembered\n");
+    usleep(300000); assert(g_pend_mclean); setp("persist.boox.epdc.wf", "5");
+    drmModeAtomicCommit(3, sdm_req(100, 1), 0x600, 0);
+    assert(last_cnt == 1 && g_upd[0].waveform_mode == 5 && g_upd[0].update_mode == 0 && g_upd[0].left <= 300 && g_upd[0].left + g_upd[0].width > 300 && g_upd[0].top <= 600 && g_upd[0].top + g_upd[0].height > 600 && !g_mdirty);
+    printf("ok 21 skip mode: one update (normal wf, here 5) of the skipped area after idle\n");
+    usleep(300000); draw(1, 0, 0, 0xff777777); drmModeAtomicCommit(3, sdm_req(100, 1), 0x600, 0);
+    assert(last_cnt == 0); printf("ok 22 pixel (0,0) change ignored\n");
+    setp("persist.boox.epdc.ignore_origin", "0"); usleep(300000); draw(1, 0, 0, 0xff888888); drmModeAtomicCommit(3, sdm_req(100, 1), 0x600, 0);
+    assert(last_cnt == 1); printf("ok 23 ignore_origin=0: pixel (0,0) updates again\n"); setp("persist.boox.epdc.ignore_origin", "1");
     printf("ALL OK (%d commits)\n", commits); return 0; }

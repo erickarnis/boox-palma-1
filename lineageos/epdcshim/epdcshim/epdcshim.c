@@ -350,6 +350,7 @@ static int process_frame(struct fbent *e, int tone, int *rx, int *ry, int *rr, i
     u32 elev = (u32)prop_int("persist.boox.lut.edge_level", 110);
     u32 plo = g_dark ? (u32)prop_int("persist.boox.lut.dark_photo_lo", 72) : 48;
     u32 ntiles = (w + B - 1) / B, e_h = h;
+    int ign0 = prop_int("persist.boox.epdc.ignore_origin", 1);
     for (u32 yb = 0; yb < h; yb += B) {
         u32 nb = h - yb < B ? h - yb : B;
         int any_new = 0;
@@ -359,6 +360,9 @@ static int process_frame(struct fbent *e, int tone, int *rx, int *ry, int *rr, i
             u32 *pm = (u32 *)(g_prev + (unsigned long)y * rowb);
             u32 *pr = (u32 *)(g_raw + (unsigned long)y * rowb);
             memcpy(band[r], row, w * 4);
+            /* [palma] pixel (0,0) changes after commits with nothing on screen changing (seen every few
+             * seconds); diffing it caused endless 1-pixel updates. Ignore it (persist.boox.epdc.ignore_origin). */
+            if (y == 0 && !first && ign0) band[r][0] = pm[0];
             if (!first && !memcmp(band[r], pm, w * 4)) st[r] = 0;
             else if (tone && (band[r][0] >> 24) == 0xFE) st[r] = 3;
             else if (!first && tone && !memcmp(band[r], pr, w * 4)) st[r] = 1;
@@ -507,10 +511,22 @@ static volatile int g_pend_clean, g_pend_upd;
 static volatile u32 g_pend_flags;
 static int u_l = 1 << 30, u_t = 1 << 30, u_r = -1, u_b = -1, u_n;   /* union of updates since last clean */
 static long g_clean_s = -1000;
+/* [palma] Motion: an update that follows the previous one within motion_ms (scrolling, dragging) is drawn
+ * with a fast waveform (motion_wf, default 1 = DU, valid in the UI scheme). Once idle for motion_clean_ms,
+ * the fast-drawn area is redrawn once with wf 2 (grays back, no flash unless motion_clean_um=1). */
+static volatile int g_pend_mclean, g_mdirty;
+static int m_l = 1 << 30, m_t = 1 << 30, m_r = -1, m_b = -1;   /* fast-drawn area, under g_cmx */
+/* motion_wf 0 = skip: send nothing while moving; the motion clean then draws the end state in one update. */
+static int motion_wf(void) { int w = prop_int("persist.boox.epdc.motion_wf", 0); return w == 0 || w == 1 || w == 2 || w == 5 ? w : 0; }
 
 static void normal_wf(u32 *wf, u32 *flags) {
     if (g_scheme == 4) { *wf = WF_A2; *flags = 0x2000; }   /* stock speed modes */
     else { *wf = (u32)prop_int("persist.boox.epdc.wf", WF_AUTO); *flags = (u32)prop_int("persist.boox.epdc.flags", 0); }
+}
+/* Motion clean: a flashing wf 2 redraw when motion_clean_um=1, else the normal waveform (persist.boox.epdc.wf). */
+static void mclean_wf(u32 *wf, u32 *um, u32 *fl) {
+    *um = prop_int("persist.boox.epdc.motion_clean_um", 0) ? 1 : 0;
+    if (*um) { *wf = WF_GC; *fl = 0; } else normal_wf(wf, fl);
 }
 static void pend_clean(u32 flags) { g_pend_flags = flags; __atomic_store_n(&g_pend_clean, 1, __ATOMIC_RELEASE); }
 
@@ -627,14 +643,21 @@ static int own_commit(void) {
     void *rq = drmModeAtomicAlloc();
     if (!rq) return -1;
     pthread_mutex_lock(&g_cmx);
-    int clean = g_pend_clean;
+    int clean = g_pend_clean, mclean = !clean && g_pend_mclean && m_r > m_l;
     u32 wf, fl, um = 0;
-    if (clean) { wf = WF_GC; um = 1; fl = g_pend_flags; } else normal_wf(&wf, &fl);
-    fill_upd(0, 0, (int)g_W, (int)g_H, wf, um, fl);
+    if (clean) { wf = WF_GC; um = 1; fl = g_pend_flags; }
+    else if (mclean) mclean_wf(&wf, &um, &fl);
+    else normal_wf(&wf, &fl);
+    if (mclean) fill_upd(m_l, m_t, m_r, m_b, wf, um, fl);
+    else fill_upd(0, 0, (int)g_W, (int)g_H, wf, um, fl);
     drmModeAtomicAddProperty(rq, obj, p->addr, (u64)(uptr)g_upd);
     drmModeAtomicAddProperty(rq, obj, p->cnt, 1);
     int r = real_commit(g_drm_fd, rq, 0 /*blocking*/, 0);
-    if (r == 0) { if (clean) g_pend_clean = 0; g_pend_upd = 0; }
+    if (r == 0) {
+        if (clean || mclean) { g_pend_mclean = 0; g_mdirty = 0; m_l = m_t = 1 << 30; m_r = m_b = -1; }
+        if (clean) g_pend_clean = 0;
+        g_pend_upd = 0;
+    }
     u32 mk = g_upd[0].update_marker;
     pthread_mutex_unlock(&g_cmx);
     drmModeAtomicFree(rq);
@@ -702,8 +725,14 @@ static void *epdc_thread(void *unused) {
             pend_clean((u32)prop_int("persist.boox.epdc.clean_flags", 0x1000));
         } else unlock();
 
+        /* [palma] Motion clean: the fast-drawn area gets one wf 2 redraw after motion_clean_ms idle. */
+        if (g_mdirty && !g_pend_mclean && idle_us >= (u32)prop_int("persist.boox.epdc.motion_clean_ms", 400) * 1000u) {
+            g_pend_mclean = 1;
+            LOGI("motion clean pending [%d %d %d %d]", m_l, m_t, m_r, m_b);
+        }
+
         /* Carrier for pending work while idle. Default: none (rides on the next real commit). */
-        if ((g_pend_clean || g_pend_upd) && idle_us >= (u32)prop_int("persist.boox.epdc.carrier_ms", 200) * 1000u &&
+        if ((g_pend_clean || g_pend_upd || g_pend_mclean) && idle_us >= (u32)prop_int("persist.boox.epdc.carrier_ms", 200) * 1000u &&
             attempts < 3 && mono_us() - last_try >= 500000) {
             last_try = mono_us();
             if (prop_int("persist.boox.epdc.own_commit", 0)) { attempts++; own_commit(); }
@@ -826,14 +855,29 @@ int drmModeAtomicCommit(int fd, void *req, u32 flags, void *user) {
     u32 obj = best_obj ? best_obj : first_fb_obj;
     struct plane *ep = plane_of(obj);
     if (!ep || !ep->cnt || !ep->addr) { obj = g_epdc_first; ep = plane_of(obj); }
-    int clean = 0;
+    int clean = 0, mclean = 0, fast = 0;
     u32 wf = 0, um = 0, fl = 0, mk = 0;
+    u64 t_now = mono_us();
     pthread_mutex_lock(&g_cmx);
     if (!test && ep && ep->cnt && ep->addr) {
         if (g_pend_clean) { clean = 1; send = 1; }
+        else if (g_pend_mclean && m_r > m_l) {   /* redraw the fast-drawn area (plus this frame's change) */
+            mclean = 1;
+            if (send && r > x) { if (m_l < x) x = m_l; if (m_t < y) y = m_t; if (m_r > r) r = m_r; if (m_b > b) b = m_b; }
+            else { x = m_l; y = m_t; r = m_r; b = m_b; }
+            send = 1;
+        }
         else if (g_pend_upd) { send = 1; if (r <= x) { x = 0; y = 0; r = (int)g_W; b = (int)g_H; } }
-        if (send) {
+        else if (send && g_scheme == 2 && prop_int("persist.boox.epdc.motion", 1) && g_last_upd_us &&
+                 t_now - g_last_upd_us < (u64)prop_int("persist.boox.epdc.motion_ms", 150) * 1000u)
+            fast = 1;
+        int skip = fast && motion_wf() == 0;   /* moving, skip mode: no update now, the motion clean draws it */
+        if (skip) {
+            req_set(req, obj, ep->cnt, 0);
+        } else if (send) {
             if (clean) { wf = WF_GC; um = 1; fl = g_pend_flags; x = 0; y = 0; r = (int)g_W; b = (int)g_H; }
+            else if (mclean) mclean_wf(&wf, &um, &fl);
+            else if (fast) { wf = (u32)motion_wf(); fl = 0; }
             else normal_wf(&wf, &fl);
             fill_upd(x, y, r, b, wf, um, fl);
             mk = g_upd[0].update_marker;
@@ -845,6 +889,14 @@ int drmModeAtomicCommit(int fd, void *req, u32 flags, void *user) {
     }
     int ret = real_commit(fd, req, flags, user);
     if (!test && send && ret == 0) {
+        if (clean || mclean) { g_pend_mclean = 0; g_mdirty = 0; m_l = m_t = 1 << 30; m_r = m_b = -1; }
+        if (fast) {
+            if (x < m_l) m_l = x;
+            if (y < m_t) m_t = y;
+            if (r > m_r) m_r = r;
+            if (b > m_b) m_b = b;
+            g_mdirty = 1;
+        }
         if (clean) g_pend_clean = 0;
         g_pend_upd = 0;
     }
@@ -864,9 +916,9 @@ int drmModeAtomicCommit(int fd, void *req, u32 flags, void *user) {
         }
         if (send) {
             static u32 n;
-            if (++n <= 5 || n % 500 == 0 || clean || ret || prop_int("sys.boox.epdc.verbose", 0))
+            if (++n <= 5 || n % 500 == 0 || clean || mclean || ret || prop_int("sys.boox.epdc.verbose", 0))
                 LOGI("update #%u plane %u wf 0x%x um %u flags 0x%x marker %u [%d %d %d %d]%s -> %d",
-                     n, obj, wf, um, fl, mk, x, y, r, b, clean ? " (full refresh)" : "", ret);
+                     n, obj, wf, um, fl, mk, x, y, r, b, clean ? " (full refresh)" : mclean ? " (motion clean)" : fast ? " (fast)" : "", ret);
         }
         g_commit_us = now;
         g_frames++;

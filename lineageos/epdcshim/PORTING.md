@@ -147,3 +147,21 @@ and the overlay.d rc (flash the previous `boot_b`) to return to the stock compos
    disabled (SurfaceFlinger 1008) from boot; the shim's reject guard also refuses non-panel commits.
    `vendor.display.primary_mixer_stages` does not exist in the Palma's vendor build.
 8. **Result.** Full refresh (wf 0xff) then partial updates with fresh markers; panel 1648×824 from CRTC 75.
+
+## Motion (scrolling) and idle refreshes
+
+Added after testing on the panel (2026-12-02):
+
+| Property | Default | What it does |
+|---|---|---|
+| `persist.boox.epdc.motion` | 1 | An update that arrives within `motion_ms` (150) of the previous one counts as motion |
+| `persist.boox.epdc.motion_wf` | 0 | 0 = **skip**: send nothing while moving, then one update of the moved area. 1 = DU while moving (fast, black and white) |
+| `persist.boox.epdc.motion_clean_ms` | 400 | Idle time before the moved area is drawn |
+| `persist.boox.epdc.motion_clean_um` | 0 | 1 = draw it with a flashing full refresh (wf 2, update_mode 1) |
+| `persist.boox.epdc.ignore_origin` | 1 | Ignore pixel (0,0) in the diff |
+| `persist.boox.epdc.addr` | 0 | Set to **1** on the analysed composer build: lets the shim ask the composer for a frame when idle, so pending updates are drawn without waiting for the next touch |
+
+What the panel taught us:
+- **Partial updates only redraw pixels whose image changed.** After DU frames, a partial wf 2 update of the same image does nothing, so greys never come back. Skip mode avoids DU; DU mode needs `motion_clean_um 1` (a flash).
+- **Pixel (0,0) changes after commits** even when nothing on screen changes. Without `ignore_origin`, the rescan sends a 1-pixel update every few seconds, and `clean_after` then counts each one and flashes the screen every `clean_min_s`.
+- **REAGL (0x700a) does nothing** on the TCON path. `persist.boox.epdc.wf 5` (GL16-class) is the gentler alternative to the default 0xff.

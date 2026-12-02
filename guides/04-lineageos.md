@@ -97,15 +97,72 @@ adb shell settings put global transition_animation_scale 0
 adb shell settings put global animator_duration_scale 0
 ```
 
-Wallpaper: `cmd wallpaper` can't set an image, so copy a white PNG (portrait, 824×1648) into place as root. Write it as **both** `wallpaper_orig` and `wallpaper` (the crop file); the original alone does nothing. Then restart SystemUI.
+Wallpaper: set a plain white one through Android's own API, so it also recomputes the wallpaper colours (the lock screen then uses dark text). [`lineageos/palma-pager`](../lineageos/palma-pager) has a one-shot activity for this (install it in step 6):
 
 ```bash
-python3 -c "import zlib,struct;w,h=824,1648;c=lambda t,d:struct.pack('>I',len(d))+t+d+struct.pack('>I',zlib.crc32(t+d));open('white.png','wb').write(b'\x89PNG\r\n\x1a\n'+c(b'IHDR',struct.pack('>IIBBBBB',w,h,8,0,0,0,0))+c(b'IDAT',zlib.compress((b'\x00'+b'\xff'*w)*h))+c(b'IEND',b''))"
-adb push white.png /data/local/tmp/white.png
-adb shell /debug_ramdisk/su -c "'cd /data/system/users/0 && for f in wallpaper_orig wallpaper; do cp /data/local/tmp/white.png \$f && chown system:system \$f && chmod 600 \$f && chcon u:object_r:wallpaper_file:s0 \$f; done && kill \$(pidof com.android.systemui)'"
+adb shell am start -n palma.pager/.WhiteWallpaper
 ```
 
-`adb exec-out screencap` still shows colour: the grayscale filter is applied after the capture.
+Lock screen: hide notifications, so it shows only the clock and date. Leave high-contrast text off: on Android 16 it draws black boxes behind text.
+
+```bash
+adb shell settings put secure lock_screen_show_notifications 0
+```
+
+`adb exec-out screencap` still shows colour: the grayscale filter is applied after the capture. The lock screen keeps a light grey tint (SystemUI's fixed scrim); there is no setting for it.
+
+## 6. Scrolling, page turns and refresh
+
+The e-ink module draws **nothing while the screen moves** and then one update of the area that moved, so scrolling becomes discrete jumps ("skip mode", the default). Two settings help:
+
+```bash
+adb shell /debug_ramdisk/su -c "setprop persist.boox.epdc.addr 1"   # composer build verified by sha256: lets the shim draw pending updates while idle
+adb shell /debug_ramdisk/su -c "setprop persist.boox.epdc.wf 5"     # optional: GL16-class waveform, less dark flicker than the default 0xff (255)
+```
+
+All properties are in [`PORTING.md`](../lineageos/epdcshim/PORTING.md), "Motion (scrolling) and idle refreshes". Leave `clean_after` at 0 unless you want periodic full refreshes for ghosting.
+
+**Volume keys turn pages:** [`lineageos/palma-pager`](../lineageos/palma-pager) is a small accessibility service. Vol Down = next page, Vol Up = previous page; while audio plays or in a call the keys change the volume as usual.
+
+```bash
+sh lineageos/palma-pager/build.sh          # Android SDK build-tools 35 + JDK 17+, no Gradle
+adb install lineageos/palma-pager/palma-pager.apk
+adb shell settings put secure enabled_accessibility_services palma.pager/.PagerService
+adb shell settings put secure accessibility_enabled 1
+```
+
+The service starts once the phone is unlocked after boot. Keys injected with `adb shell input keyevent` skip it; test with the real buttons.
+
+## 7. Apps that suit e-ink
+
+Rather than patching phone apps, use apps made for e-ink:
+
+| App | Source | Notes |
+|---|---|---|
+| [Olauncher](https://f-droid.org/packages/app.olauncher/) | F-Droid | Home screen. Text only. `adb shell cmd role add-role-holder android.app.role.HOME app.olauncher 0` |
+| [KOReader](https://f-droid.org/packages/org.koreader.launcher.fdroid/) | F-Droid (arm64 build) | Reader with real pages. See below |
+| [EinkBro](https://f-droid.org/packages/info.plateaukao.einkbro/) | F-Droid | Browser with page buttons. Works as is |
+| NeoReader, Dictionary | your own Boox system | See below |
+| Boox Calculator, Clock, Music, Voice Recorder, Gallery | your own Boox system | Install as normal apps |
+
+Check each F-Droid APK's SHA-256 against `https://f-droid.org/repo/index-v2.json` before installing.
+
+**KOReader** asks for landscape, which is the natural orientation of this panel, so Android letterboxes it into a strip. Force portrait, and give it file access:
+
+```bash
+adb shell am compat enable OVERRIDE_ANY_ORIENTATION org.koreader.launcher.fdroid
+adb shell am compat enable OVERRIDE_UNDEFINED_ORIENTATION_TO_PORTRAIT org.koreader.launcher.fdroid
+adb shell appops set --uid org.koreader.launcher.fdroid MANAGE_EXTERNAL_STORAGE allow
+```
+
+**Boox apps.** Pull them from your device before you flash (`pm path`, then `adb exec-out cat`). They are Boox's software: keep them on your own machine and don't share them. What happens on LineageOS:
+- `com.onyx` (Boox launcher, library, settings) and `com.onyx.android.ksync` can't be installed: they run as the system user and need Boox's platform key. So NeoReader has no library and no icon; open books in it with "Open with" from a file manager.
+- Google Play Protect blocks the Boox apps for targeting an older Android. Turn off its adb scan while you install, then turn it back on: `adb shell settings put global verifier_verify_adb_installs 0` … `adb shell settings delete global verifier_verify_adb_installs`. Also pass `--bypass-low-target-sdk-block` to `adb install`.
+- **NeoReader and Dictionary need repacking.** Their v1 signatures claim a v2 signature that isn't there (Android only checks this for non-system apps), and their APKs carry no native code: on Boox they ran 64-bit and loaded their libraries from `/system/lib64`. Repack each one: remove the `META-INF` signature files and `lib/armeabi-v7a/wrap.sh`, add the libraries it loads (the `System.loadLibrary` names plus their non-NDK `NEEDED` dependencies, taken from stock `system/lib64` in your `super` backup) under `lib/arm64-v8a/` stored uncompressed, then `zipalign -P 16` and sign with your own key. NeoReader needs 37 libraries (including Boox's `libc++.so`), Dictionary 20.
+- Their Boox-specific e-ink calls find no Boox framework and are skipped; the e-ink module handles refresh for them like any other app.
+- Reinstall [`modules/palma-hosts`](../modules/palma-hosts) ([guide 2](02-debloat-and-block.md)) before using them online: the LineageOS wipe removes it.
+
+**Don't launch apps with `adb shell monkey`** while testing: it turns auto-rotate back on. Use `adb shell am start -n <package>/<activity>`.
 
 ## What was fixed to get here
 
@@ -128,7 +185,6 @@ edl.py reset
 
 ## Not done yet
 
-- **Launcher:** LineageOS's Launcher3 draws a broken home screen on this panel (icons in a top row, cut off, no search bar). It lays out for the landscape natural orientation even with rotation allowed. **[Olauncher](https://f-droid.org/packages/app.olauncher/)** (F-Droid, text-only) works in portrait and suits e-ink: `adb install app.olauncher_114.apk && adb shell cmd role add-role-holder android.app.role.HOME app.olauncher 0`.
-- **Refresh modes:** speed modes and ghosting tuning have no UI; set them with the `persist.boox.epdc.*` properties.
-- **Boox apps:** NeoReader and the other Boox apps are untested on LineageOS.
+- **Lock screen:** the light grey scrim stays.
 - **Battery and standby:** behaviour not measured yet.
+- **NeoReader:** no library or icon without the Boox launcher.
