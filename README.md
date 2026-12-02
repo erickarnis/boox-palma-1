@@ -65,3 +65,7 @@ Next, toward a newer Android:
 - [timschneeb/OnyxTweaks](https://github.com/timschneeb/OnyxTweaks)
 - [jdkruzr/BooxPalma2RootGuide](https://github.com/jdkruzr/BooxPalma2RootGuide) — same method on the Palma 2
 - [jonaseck2/boox-note5](https://github.com/jonaseck2/boox-note5) — LineageOS on a Note5, same SoC and Boox build
+
+## License
+
+MIT (see [LICENSE](LICENSE)), except [`patches/onyxtweaks-android11.patch`](patches/onyxtweaks-android11.patch): it modifies [OnyxTweaks](https://github.com/timschneeb/OnyxTweaks) and is under OnyxTweaks' license, GPL-3.0.
