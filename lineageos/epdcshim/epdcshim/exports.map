@@ -1,0 +1,8 @@
+/* Only the two interposed libdrm entry points are exported. */
+{
+  global:
+    drmIoctl;
+    drmModeAtomicCommit;
+  local:
+    *;
+};

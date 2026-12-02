@@ -1,0 +1,6 @@
+id=palma-gsi-fixes
+name=Palma GSI fixes
+version=1
+versionCode=1
+author=erickarnis
+description=For a GSI on the Boox Palma 1: hides the fingerprint feature (the Palma has no sensor; the vendor HAL crash-loops and floods the log).

@@ -1,0 +1,7 @@
+epdcshim-palma
+Boox Palma (1st gen) port of the e-ink composer shim and ebcctl from
+https://github.com/jonaseck2/boox-note5 (device/epdcshim, device/ebcctl, device/boox-adb.rc.template),
+commit accfe0e7a489e45902600f75fca8d9485d3d8cfb, licensed under the Apache License, Version 2.0 (LICENSE).
+
+Modifications for the Boox Palma, 2026-12-02: see PORTING.md. Changed blocks in epdcshim/epdcshim.c are
+marked [palma]; ebcctl/ebcctl.c is a rewrite; module/*.sh and init/boox-composer.rc are adapted.

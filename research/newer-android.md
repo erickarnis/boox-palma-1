@@ -1,5 +1,7 @@
 # Route to a newer Android
 
+**Update 2026-12-02: done. See [guide 4](../guides/04-lineageos.md).** The notes below are the planning that led there.
+
 Goal: a current Android on the Palma 1, keeping what's useful from Boox.
 
 ## Facts that shape the options

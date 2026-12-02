@@ -1,0 +1,17 @@
+# libdrm symbols the shim imports (names only; the composer loads the device's /vendor/lib64/libdrm.so).
+# The stub exists only so the link can check for typos (-Wl,--no-undefined). selfcheck.sh compares this
+# list with the shim's real imports and with the Palma vendor libraries' imports from libdrm.
+drmModeAtomicAddProperty
+drmModeAtomicAlloc
+drmModeAtomicFree
+drmModeFreeCrtc
+drmModeFreeObjectProperties
+drmModeFreePlaneResources
+drmModeFreeProperty
+drmModeFreeResources
+drmModeGetCrtc
+drmModeGetPlaneResources
+drmModeGetProperty
+drmModeGetResources
+drmModeObjectGetProperties
+drmPrimeHandleToFD

@@ -1,0 +1,19 @@
+# palma: keep the Onyx e-ink kernel driver away from small hardware layers on a GSI.
+# Its fb backup (onyx_tcon_display_extbuf_backup_from_fb) copies a full panel (1664x824x4) from any
+# framebuffer set on a plane and oopses on smaller ones. SurfaceFlinger debug code 1008 = disable HWC
+# overlays, so SF composes one full-screen client target. Also: reboot on panic instead of crash-dump mode.
+on post-fs-data
+    write /sys/module/msm_poweroff/parameters/download_mode 0
+    write /proc/sys/kernel/panic 10
+    write /proc/sys/kernel/panic_on_oops 1
+
+on property:init.svc.surfaceflinger=running
+    start palma_nohwc
+
+# init expands $name as a property, so the loop uses a fixed list instead of shell variables.
+service palma_nohwc /system/bin/sh -c "for n in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31 32 33 34 35 36 37 38 39 40 41 42 43 44 45 46 47 48 49 50 51 52 53 54 55 56 57 58 59 60; do /system/bin/service call SurfaceFlinger 1008 i32 1 > /dev/null 2>&1; sleep 4; done"
+    user root
+    group root
+    seclabel u:r:magisk:s0
+    oneshot
+    disabled

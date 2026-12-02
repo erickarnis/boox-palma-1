@@ -1,0 +1,6 @@
+id=boox_epdc
+name=Boox EPDC shim (Palma)
+version=palma-0.1
+versionCode=1
+author=boox-note5 authors, Palma port
+description=E-ink glue for a GSI on the Boox Palma: composer EPDC shim (LD_PRELOAD), /dev/ebc scheme control, GPU composition

@@ -26,16 +26,16 @@ Done on one Palma 1 (Boox 4.0.2):
 - Debloat, telemetry/OTA host block, Vector (LSPosed) + OnyxTweaks patched for Android 11.
 - The e-ink path mapped end to end: app → SurfaceFlinger → composer → DRM plane properties → kernel TCON driver. Every `/dev/ebc` ioctl seen in use is named.
 
-Next, toward a newer Android:
-1. Port the Note5 e-ink shim to the Palma's composer and geometry, and build it.
-2. Test LineageOS on the Palma (new `super` over EDL), with the shim.
-3. A small service that applies per-app refresh modes through `/dev/ebc`.
+- **LineageOS 23.2 (Android 16) runs with a working e-ink screen** ([guide 4](guides/04-lineageos.md)): Boox kernel and vendor, a GSI system, and an e-ink composer shim ported from the Boox Note5 project.
+
+Next: refresh-mode controls on LineageOS, Boox apps (NeoReader) on LineageOS, battery and standby.
 
 ## Guides
 
 1. [Full backup over EDL, then Magisk root](guides/01-backup-and-root.md)
 2. [Debloat and block telemetry](guides/02-debloat-and-block.md)
 3. [LSPosed (Vector) and OnyxTweaks on Android 11](guides/03-lsposed-onyxtweaks.md)
+4. [LineageOS 23.2 (Android 16) with a working e-ink screen](guides/04-lineageos.md)
 
 ## Research
 
@@ -49,6 +49,8 @@ Next, toward a newer Android:
 - [`patches/onyxtweaks-android11.patch`](patches/onyxtweaks-android11.patch) — makes OnyxTweaks' settings app start on Android 11
 - [`tools/eink-uprobe.sh`](tools/eink-uprobe.sh) — traces the e-ink update path with kernel uprobes (rooted, 4.0.2 only)
 - [`tools/ebctool/`](tools/ebctool) — sets the e-ink scheme/speed level through `/dev/ebc`, with an allowlist of safe values
+- [`tools/lpinfo.py`](tools/lpinfo.py), [`tools/build_super.py`](tools/build_super.py), [`tools/bootimg_add.py`](tools/bootimg_add.py) — inspect `super`, build a GSI `super`, add files to a boot ramdisk
+- [`lineageos/`](lineageos) — boot rc files, the e-ink composer shim (Apache-2.0, from boox-note5) and the GSI fixes module
 
 ## Ground rules
 
@@ -68,4 +70,6 @@ Next, toward a newer Android:
 
 ## License
 
-MIT (see [LICENSE](LICENSE)), except [`patches/onyxtweaks-android11.patch`](patches/onyxtweaks-android11.patch): it modifies [OnyxTweaks](https://github.com/timschneeb/OnyxTweaks) and is under OnyxTweaks' license, GPL-3.0.
+MIT (see [LICENSE](LICENSE)), except:
+- [`patches/onyxtweaks-android11.patch`](patches/onyxtweaks-android11.patch) modifies [OnyxTweaks](https://github.com/timschneeb/OnyxTweaks) and is under its license, GPL-3.0.
+- [`lineageos/epdcshim/`](lineageos/epdcshim) is derived from [jonaseck2/boox-note5](https://github.com/jonaseck2/boox-note5) and stays Apache-2.0 (its own LICENSE and NOTICE).

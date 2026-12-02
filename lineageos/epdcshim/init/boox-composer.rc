@@ -1,0 +1,22 @@
+# Boox Palma: run Onyx's vendor composer with the EPDC shim (LD_PRELOAD). Magisk overlay.d rc, added to the
+# Magisk-patched boot_b ramdisk as overlay.d/boox-composer.rc.
+# Adapted from boox-note5 device/boox-adb.rc.template (Apache-2.0): only the composer part. The Note5
+# template's adb-key part is user-specific; add it separately if wanted (see its gsi-install.md lesson).
+#
+# CHECK BEFORE USE: copy class/user/group/socket/onrestart/writepid from the Palma's stock
+# /vendor/etc/init/vendor.qti.hardware.display.composer-service.rc (vendor_b in the super backup).
+# The lines below are the Note5's, from the same Boox build 4.0.2-rel_0617_d4b9d37036; not yet compared.
+service boox_composer /vendor/bin/hw/vendor.qti.hardware.display.composer-service
+    class hal animation
+    user system
+    group graphics drmrpc
+    # no 'capabilities': a capability-raised exec is AT_SECURE and the linker then ignores LD_PRELOAD
+    onrestart restart surfaceflinger
+    socket pps stream 0660 system system
+    writepid /dev/cpuset/system-background/tasks
+    setenv LD_PRELOAD /vendor/lib64/libbooxepdc.so
+    disabled
+
+on property:init.svc.vendor.qti.hardware.display.composer=running
+    stop vendor.qti.hardware.display.composer
+    start boox_composer
