@@ -19,6 +19,18 @@ Notes, guides, and small tools for the **original Boox Palma** (2023/24, not the
 
 The original Palma never got Boox firmware 4.1 (Boox's 4.1 rollout named the Palma 2 / 2 Pro), so 4.0.2 is the last firmware.
 
+## Status (2026-12-02)
+
+Done on one Palma 1 (Boox 4.0.2):
+- Full EDL backup; Magisk root; EDL entry with and without adb.
+- Debloat, telemetry/OTA host block, Vector (LSPosed) + OnyxTweaks patched for Android 11.
+- The e-ink path mapped end to end: app → SurfaceFlinger → composer → DRM plane properties → kernel TCON driver. Every `/dev/ebc` ioctl seen in use is named.
+
+Next, toward a newer Android:
+1. Port the Note5 e-ink shim to the Palma's composer and geometry, and build it.
+2. Test LineageOS on the Palma (new `super` over EDL), with the shim.
+3. A small service that applies per-app refresh modes through `/dev/ebc`.
+
 ## Guides
 
 1. [Full backup over EDL, then Magisk root](guides/01-backup-and-root.md)
