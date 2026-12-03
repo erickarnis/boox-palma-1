@@ -150,6 +150,16 @@ final class Root {
         return null;
     }
 
+    /** "sleep", "restart" or "off". */
+    static boolean power(String what) {
+        switch (what) {
+            case "sleep": return run("input keyevent 223") != null;
+            case "restart": return run("svc power reboot") != null;
+            case "off": return run("svc power shutdown") != null;
+            default: return false;
+        }
+    }
+
     static String recents() { return run("dumpsys activity recents"); }
     static boolean closeTask(int id) { return id > 0 && run("am stack remove " + id) != null; }
 

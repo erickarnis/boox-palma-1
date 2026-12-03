@@ -182,6 +182,12 @@ adb shell appops set --uid org.koreader.launcher.fdroid MANAGE_EXTERNAL_STORAGE 
 
 **App switcher:** hold Vol Down (or open "Recent apps" from the launcher) for Palma's Recent apps: four cards per page, most recent first, each with the top of the app's last screen in greyscale (Android's own task snapshot, read over root from `/data/system_ce/0/snapshots/`), its name, how long ago it was used and a Close strip; tap a card to switch. It reads `dumpsys activity recents` and closes with `am stack remove <task>` (root). Android's own swipe-up-and-hold recents still works but is an animated carousel; use the volume key instead.
 
+**Notifications, power menu, volume and battery.** Palma replaces Android's versions, opened by the usual gestures:
+- Swipe down from the top edge: Palma's notifications page (tap to open, Clear, Clear all). The pager service switches the system shade off with `cmd statusbar send-disable-flag statusbar-expansion` while it runs (and back on if it stops), and turns heads-up banners off. SystemUI's own top-edge detector cancels the touch partway down, so Palma counts a downward cancel as the swipe. Grant access once: `adb shell cmd notification allow_listener palma.pager/palma.pager.NotifService`.
+- Hold power: Palma's power page (Sleep now, Restart, Power off, confirmed on the page; before power-off it draws an "off" page that the e-ink glass keeps). Setup: `adb shell cmd role add-role-holder android.app.role.ASSISTANT palma.pager 0` and `adb shell settings put global power_button_long_press 5` (5 = launch the assistant).
+- Volume keys while audio plays (or with page turning off): Palma's level box instead of the animated system slider.
+- Battery: Palma page 6.
+
 **Keyboard:** [Simple Keyboard](https://f-droid.org/packages/rkr.simplekeyboard.inputmethod/) (F-Droid, no internet permission). In its settings turn off "Popup on keypress" (every pop-up is two more screen updates) and pick a light theme. `adb shell ime set rkr.simplekeyboard.inputmethod/.latin.LatinIME`.
 
 **Testing note:** `adb shell am force-stop palma.pager` unbinds the pager service until accessibility settings change; re-enable it with the two `settings put secure ...` lines above.

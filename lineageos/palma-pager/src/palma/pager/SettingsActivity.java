@@ -51,11 +51,13 @@ import java.util.regex.Pattern;
  * beside it. Pages instead of scrolling (Vol Down / Vol Up, or tap the rail), no colour, no motion.
  */
 public class SettingsActivity extends Activity {
-    private static final int MAIN = 0, NETWORKS = 1, PASSWORD = 2, APPS = 3, APP = 4, RECENTS = 5;
+    private static final int MAIN = 0, NETWORKS = 1, PASSWORD = 2, APPS = 3, APP = 4, RECENTS = 5, NOTIFS = 6, POWER = 7, OFF = 8;
+    static final String EXTRA_NOTIFS = "palma.notifications";
+    private static final int NOTIF_ROWS = 5;
     static final String EXTRA_RECENTS = "palma.recents";
     private static final int RECENT_ROWS = 4;   // cards per page (2 x 2)
-    private static final int MAIN_PAGES = 5, ROWS_PER_PAGE = 9, APP_ROWS = 8;
-    private static final String[] TITLES = {"Palma", "Sound and quiet", "Refresh", "Display and sleep", "Device"};
+    private static final int MAIN_PAGES = 6, ROWS_PER_PAGE = 9, APP_ROWS = 8;
+    private static final String[] TITLES = {"Palma", "Sound and quiet", "Refresh", "Display and sleep", "Device", "Battery"};
 
     private final Handler ui = new Handler(Looper.getMainLooper());
     private final ExecutorService bg = Executors.newSingleThreadExecutor();
@@ -124,15 +126,22 @@ public class SettingsActivity extends Activity {
             return WindowInsets.CONSUMED;
         });
         getWindow().getInsetsController().hide(WindowInsets.Type.statusBars());
-        if (wantsRecents(getIntent())) openRecents(); else render();
+        route(getIntent(), true);
     }
 
     @Override
     protected void onNewIntent(Intent i) {
         super.onNewIntent(i);
         setIntent(i);
-        if (wantsRecents(i)) openRecents();
-        else if (mode == RECENTS) { mode = MAIN; page = 0; render(); }
+        route(i, false);
+    }
+
+    /** Recent apps (hold Vol Down, "Recent apps" entry), notifications (swipe down), power (hold power = assist). */
+    private void route(Intent i, boolean fresh) {
+        if (i != null && Intent.ACTION_ASSIST.equals(i.getAction())) { mode = POWER; confirm = null; page = 0; render(); }
+        else if (i != null && i.getBooleanExtra(EXTRA_NOTIFS, false)) openNotifs();
+        else if (wantsRecents(i)) openRecents();
+        else if (fresh || mode == RECENTS || mode == NOTIFS || mode == POWER) { mode = MAIN; page = 0; render(); }
     }
 
     /** The switcher opens from hold Vol Down (extra) or the "Recent apps" launcher entry (alias). */
@@ -158,6 +167,7 @@ public class SettingsActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        NotifService.setOnChange(null);
         bg.shutdownNow();
         super.onDestroy();
     }
@@ -175,13 +185,19 @@ public class SettingsActivity extends Activity {
         else if (mode == NETWORKS) { mode = MAIN; page = 0; render(); }
         else if (mode == APP) { mode = APPS; page = appsPage; render(); }
         else if (mode == APPS) { mode = MAIN; page = 2; render(); }
-        else if (mode == RECENTS) { finish(); overridePendingTransition(0, 0); }
+        else if (mode == RECENTS || mode == NOTIFS) { finish(); overridePendingTransition(0, 0); }
+        else if (mode == POWER) { if (confirm != null) { confirm = null; render(); } else { finish(); overridePendingTransition(0, 0); } }
+        else if (mode == OFF) { /* shutting down */ }
         else { finish(); overridePendingTransition(0, 0); }
     }
 
     private void turn(int d) {
         int n = pageCount(), p = Math.max(0, Math.min(n - 1, page + d));
         if (p == page) return;
+        if (mode == MAIN && p == 5) {
+            bg.execute(() -> { Map<String, String> b = readBattery(); ui.post(() -> { batt = b; page = p; render(); }); });
+            return;
+        }
         if (mode == RECENTS && tasks != null) {
             List<Task> list = tasks;
             bg.execute(() -> { loadThumbs(list, p); ui.post(() -> { page = p; render(); }); });
@@ -195,6 +211,8 @@ public class SettingsActivity extends Activity {
         if (mode == MAIN) return MAIN_PAGES;
         if (mode == NETWORKS) return nets == null ? 1 : Math.max(1, (nets.size() + ROWS_PER_PAGE - 1) / ROWS_PER_PAGE);
         if (mode == APPS) return apps == null ? 1 : Math.max(1, (apps.size() + APP_ROWS - 1) / APP_ROWS);
+        if (mode == NOTIFS) return notifs == null ? 1 : Math.max(1, (notifs.size() + NOTIF_ROWS - 1) / NOTIF_ROWS);
+        if (mode == POWER || mode == OFF) return 1;
         if (mode == RECENTS) return tasks == null ? 1 : Math.max(1, (tasks.size() + RECENT_ROWS - 1) / RECENT_ROWS);
         return 1;
     }
@@ -248,9 +266,12 @@ public class SettingsActivity extends Activity {
         else if (mode == APPS) renderApps();
         else if (mode == APP) renderApp();
         else if (mode == RECENTS) renderRecents();
+        else if (mode == NOTIFS) renderNotifs();
+        else if (mode == POWER) renderPower();
+        else if (mode == OFF) renderOff();
         else renderPassword();
         footLeft.setText(n > 1 ? "Page " + (page + 1) + " of " + n : "");
-        footRight.setText(n > 1 && page < n - 1 ? "Vol Down: next page" : mode == MAIN ? "" : "Back: return");
+        footRight.setText(mode == OFF ? "" : n > 1 && page < n - 1 ? "Vol Down: next page" : mode == MAIN ? "" : "Back: return");
         renderRail(n);
     }
 
@@ -299,7 +320,7 @@ public class SettingsActivity extends Activity {
                 button("Try again", false, v -> refreshStatus()));
             return;
         }
-        if (page == 0) pageOne(); else if (page == 1) pageSound(); else if (page == 2) pageTwo(); else if (page == 3) pageText(); else pageThree();
+        if (page == 0) pageOne(); else if (page == 1) pageSound(); else if (page == 2) pageTwo(); else if (page == 3) pageText(); else if (page == 4) pageThree(); else pageBattery();
     }
 
     private void pageOne() {
@@ -995,6 +1016,236 @@ public class SettingsActivity extends Activity {
             loadThumbs(fresh, pg);
             ui.post(() -> { tasks = fresh; page = pg; render(); });
         });
+    }
+
+    // ---- notifications (replaces the system shade) ------------------------------------------------
+
+    private List<android.service.notification.StatusBarNotification> notifs;
+
+    private void openNotifs() {
+        mode = NOTIFS;
+        page = 0;
+        notice = null;
+        notifs = null;
+        NotifService.setOnChange(() -> ui.post(this::refreshNotifs));
+        refreshNotifs();
+        if (notifs == null) render();
+    }
+
+    private void refreshNotifs() {
+        NotifService s = NotifService.get();
+        List<android.service.notification.StatusBarNotification> l = s == null ? new ArrayList<>() : s.list();
+        boolean changed = notifs == null || !NotifService.keys(notifs).equals(NotifService.keys(l));
+        notifs = l;
+        if (changed && mode == NOTIFS) render();
+    }
+
+    private void renderNotifs() {
+        header("Notifications");
+        if (NotifService.get() == null) {
+            statement(null, "Palma cannot see notifications yet. Turn on its notification access.");
+            row(button("Notification access", false, v -> launch(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))));
+            return;
+        }
+        if (notifs == null || notifs.isEmpty()) {
+            statement(null, "No notifications.");
+            row(button("Palma settings", false, v -> { mode = MAIN; page = 0; render(); }));
+            return;
+        }
+        int from = page * NOTIF_ROWS, to = Math.min(notifs.size(), from + NOTIF_ROWS);
+        boolean anyClear = false;
+        for (android.service.notification.StatusBarNotification n : notifs) anyClear |= n.isClearable();
+        for (int i = from; i < to; i++) {
+            android.service.notification.StatusBarNotification n = notifs.get(i);
+            android.os.Bundle x = n.getNotification().extras;
+            CharSequence title = x.getCharSequence(android.app.Notification.EXTRA_TITLE);
+            CharSequence body = x.getCharSequence(android.app.Notification.EXTRA_BIG_TEXT);
+            if (body == null) body = x.getCharSequence(android.app.Notification.EXTRA_TEXT);
+
+            LinearLayout r = new LinearLayout(this);
+            r.setGravity(Gravity.CENTER_VERTICAL);
+            r.setPadding(0, dp(14), 0, dp(14));
+            LinearLayout words = new LinearLayout(this);
+            words.setOrientation(LinearLayout.VERTICAL);
+            TextView app = text(18, false);
+            app.setText(appLabel(n.getPackageName()) + ", " + ago((System.currentTimeMillis() - n.getPostTime()) / 1000).toLowerCase());
+            words.addView(app);
+            if (title != null) {
+                TextView t = text(22, false);
+                t.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+                t.setText(title);
+                t.setSingleLine(true);
+                t.setEllipsize(android.text.TextUtils.TruncateAt.END);
+                t.setPadding(0, dp(4), 0, 0);
+                words.addView(t);
+            }
+            if (body != null) {
+                TextView b = text(20, false);
+                b.setText(body);
+                b.setMaxLines(3);
+                b.setEllipsize(android.text.TextUtils.TruncateAt.END);
+                b.setPadding(0, dp(2), 0, 0);
+                words.addView(b);
+            }
+            r.addView(words, new LinearLayout.LayoutParams(0, -2, 1f));
+            if (n.isClearable()) {
+                View c = button("Clear", false, v -> { NotifService s = NotifService.get(); if (s != null) s.clear(n); });
+                LinearLayout.LayoutParams cl = new LinearLayout.LayoutParams(-2, dp(52));
+                cl.leftMargin = dp(12);
+                r.addView(c, cl);
+            }
+            r.setOnClickListener(v -> openNotif(n));
+            content.addView(r);
+            content.addView(rule());
+        }
+        if (anyClear) row(button("Clear all", false, v -> { NotifService s = NotifService.get(); if (s != null) s.clearAll(); }),
+                          button("Palma settings", false, v -> { mode = MAIN; page = 0; render(); }));
+        else row(button("Palma settings", false, v -> { mode = MAIN; page = 0; render(); }));
+    }
+
+    private String appLabel(String pkg) {
+        try { return getPackageManager().getApplicationInfo(pkg, 0).loadLabel(getPackageManager()).toString(); }
+        catch (Exception e) { return pkg; }
+    }
+
+    private void openNotif(android.service.notification.StatusBarNotification n) {
+        android.app.PendingIntent pi = n.getNotification().contentIntent;
+        boolean ok = false;
+        if (pi != null) {
+            try {
+                android.app.ActivityOptions o = android.app.ActivityOptions.makeBasic();
+                o.setPendingIntentBackgroundActivityStartMode(android.app.ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED);
+                pi.send(this, 0, null, null, null, null, o.toBundle());
+                ok = true;
+            } catch (Exception ignored) { }
+        }
+        if (!ok) {
+            Intent i = getPackageManager().getLaunchIntentForPackage(n.getPackageName());
+            if (i != null) { startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); ok = true; }
+        }
+        if (ok && (n.getNotification().flags & android.app.Notification.FLAG_AUTO_CANCEL) != 0) {
+            NotifService s = NotifService.get();
+            if (s != null) s.clear(n);
+        }
+        finish();
+        overridePendingTransition(0, 0);
+    }
+
+    // ---- power (replaces the system power menu) -------------------------------------------------
+
+    private String confirm;   // null, "restart" or "off"
+
+    private void renderPower() {
+        header("Power");
+        if (confirm == null) {
+            statement("Sleep now", " turns the screen off.");
+            row(button("Sleep now", false, v -> { finish(); overridePendingTransition(0, 0); bg.execute(() -> Root.power("sleep")); }));
+            content.addView(rule());
+            statement("Restart", " starts the Palma again.");
+            row(button("Restart", false, v -> { confirm = "restart"; render(); }));
+            content.addView(rule());
+            statement("Power off", " shuts the Palma down. The screen keeps showing that it is off.");
+            row(button("Power off", false, v -> { confirm = "off"; render(); }));
+            content.addView(rule());
+            row(button("Cancel", false, v -> { finish(); overridePendingTransition(0, 0); }));
+        } else {
+            boolean off = confirm.equals("off");
+            statement(null, off ? "Power off the Palma?" : "Restart the Palma?");
+            row(button(off ? "Power off" : "Restart", false, v -> {
+                    mode = OFF;
+                    render();
+                    ui.postDelayed(() -> bg.execute(() -> Root.power(off ? "off" : "restart")), 1500);   // let the panel draw this page first
+                }),
+                button("Cancel", false, v -> { confirm = null; render(); }));
+        }
+    }
+
+    /** The last image before power-off: e-ink keeps it on the glass while the Palma is off. */
+    private void renderOff() {
+        boolean off = "off".equals(confirm);
+        content.addView(new View(this), new LinearLayout.LayoutParams(-1, dp(260)));
+        TextView t = text(34, false);
+        t.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        t.setText("Palma");
+        content.addView(t);
+        TextView s = text(24, false);
+        s.setText(off ? "Off. Hold the power button to start." : "Restarting.");
+        s.setPadding(0, dp(12), 0, 0);
+        content.addView(s);
+    }
+
+    // ---- battery --------------------------------------------------------------------------------
+
+    private Map<String, String> batt;
+
+    private Map<String, String> readBattery() {
+        Map<String, String> m = new HashMap<>();
+        String out = Root.run("dumpsys batterystats");
+        if (out == null) return m;
+        List<String[]> wakers = new ArrayList<>();
+        Pattern kernel = Pattern.compile("^\\s*Kernel Wake lock (.+?): (.+?) \\(\\d+ times\\) realtime");
+        for (String line : out.split("\n")) {
+            String l = line.trim();
+            for (String key : new String[] {"Time on battery:", "Time on battery screen off:", "Discharge:", "Screen off discharge:", "Screen on discharge:", "Estimated battery capacity:"}) {
+                if (l.startsWith(key) && !m.containsKey(key)) m.put(key, l.substring(key.length()).trim());
+            }
+            Matcher k = kernel.matcher(line);
+            if (k.find() && wakers.size() < 50) wakers.add(new String[] {k.group(1), k.group(2)});
+        }
+        wakers.sort((a, b) -> Long.compare(seconds(b[1]), seconds(a[1])));
+        StringBuilder w = new StringBuilder();
+        for (int i = 0; i < Math.min(3, wakers.size()); i++) {
+            if (seconds(wakers.get(i)[1]) < 60) break;
+            if (w.length() > 0) w.append("; ");
+            w.append(wakers.get(i)[0]).append(", ").append(span(seconds(wakers.get(i)[1])));
+        }
+        m.put("wakers", w.toString());
+        return m;
+    }
+
+    /** "1h 2m 3s 456ms" (first token group) to seconds. */
+    private static long seconds(String d) {
+        long s = 0;
+        Matcher m = Pattern.compile("(\\d+)(d|h|m|s|ms)\\b").matcher(d.split(" realtime")[0].split("\\(")[0]);
+        while (m.find()) {
+            long v = Long.parseLong(m.group(1));
+            switch (m.group(2)) { case "d": s += v * 86400; break; case "h": s += v * 3600; break; case "m": s += v * 60; break; case "s": s += v; break; default: break; }
+        }
+        return s;
+    }
+
+    private static String span(long s) {
+        if (s < 60) return "under a minute";
+        if (s < 3600) return (s / 60) + " min";
+        return (s / 3600) + " h " + ((s % 3600) / 60) + " min";
+    }
+
+    private static int mah(String v) {
+        try { return Integer.parseInt(v.replaceAll("[^0-9]", "")); } catch (Exception e) { return 0; }
+    }
+
+    private void pageBattery() {
+        int level = battery == null ? -1 : battery.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) * 100 / Math.max(1, battery.getIntExtra(BatteryManager.EXTRA_SCALE, 100));
+        int plugged = battery == null ? 0 : battery.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0);
+        int status = battery == null ? 0 : battery.getIntExtra(BatteryManager.EXTRA_STATUS, 0);
+        statement("Battery", " " + level + "%" + (plugged != 0 ? (status == BatteryManager.BATTERY_STATUS_FULL ? ", full, on the charger." : ", charging.") : ", on battery."));
+        if (batt == null || batt.isEmpty()) { statement(null, "Reading battery use."); return; }
+        long onBatt = seconds(batt.getOrDefault("Time on battery:", "")), off = seconds(batt.getOrDefault("Time on battery screen off:", ""));
+        int cap = mah(batt.getOrDefault("Estimated battery capacity:", ""));
+        if (cap == 0) cap = 3950;
+        int used = mah(batt.getOrDefault("Discharge:", "")), usedOff = mah(batt.getOrDefault("Screen off discharge:", "")), usedOn = mah(batt.getOrDefault("Screen on discharge:", ""));
+        if (onBatt < 600) {
+            statement("Since the last full charge", ", it has been on the charger. Use it on battery for a while to see how much it uses.");
+        } else {
+            statement("Since the last full charge", ": " + span(onBatt) + " on battery, " + Math.round(used * 100f / cap) + "% used.");
+            content.addView(rule());
+            long on = Math.max(0, onBatt - off);
+            if (off >= 600) statement("Asleep", " " + span(off) + ", about " + String.format(java.util.Locale.ROOT, "%.1f", usedOff * 100f / cap / (off / 3600f)) + "% an hour.");
+            if (on >= 600) statement("In use", " " + span(on) + ", about " + String.format(java.util.Locale.ROOT, "%.1f", usedOn * 100f / cap / (on / 3600f)) + "% an hour.");
+            String w = batt.get("wakers");
+            if (w != null && !w.isEmpty()) { content.addView(rule()); statement("Keeping it awake", ": " + w + "."); }
+        }
+        row(button("Android battery details", false, v -> launch(new Intent(Intent.ACTION_POWER_USAGE_SUMMARY))));
     }
 
     private int dp(int v) { return Math.round(v * getResources().getDisplayMetrics().density); }

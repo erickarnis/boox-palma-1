@@ -237,3 +237,12 @@ Replaces Android's animated screenshot carousel. The one place Palma uses cards,
 - a 1px rule, then the name (20sp medium) and how long ago it was used (18sp: "Now", "12 min ago", "4 h ago");
 - a 1px rule and a full-width 52dp "Close" strip.
 Tapping the picture or the name switches to the app; the switcher leaves without animation. "Close all" follows the grid. A page's pictures load before it is drawn, so turning a page is one redraw. Opened by holding Vol Down (0.6 s) or the "Recent apps" launcher entry. Snapshots are read over root and never stored.
+
+### System replacements
+
+Palma replaces four of Android's own surfaces, each opened by the usual gesture:
+- **Notifications** (swipe down from the top edge): a 14dp touch strip over the top edge, with the system shade switched off (`statusbar-expansion` disable flag) and heads-up banners off. Each notification is a ruled block: "App, 12 min ago" (18sp), title (22sp medium, one line), text (20sp, up to three lines), and a "Clear" button when clearable; tapping the block opens it. Five per page, then "Clear all" and "Palma settings".
+- **Power** (hold power; Palma holds the assistant role and `power_button_long_press` is 5): Sleep now, Restart, Power off as statements with their buttons, and Cancel. Restart and Power off ask again on the same page ("Power off the Palma?"), never in a dialog.
+- **Off screen**: before shutting down, Palma draws "Palma" and "Off. Hold the power button to start." and waits 1.5 s, so the e-ink glass keeps it while the Palma is off.
+- **Volume** (the volume keys while audio plays, or when page turning is off): a white box with a 1px outline near the top, "**Volume** 9 of 15." over a row of cells, one per step, filled black up to the level. It does not take touches and goes away 2.5 s after the last press.
+- **Battery** (Palma page 6): charge and charger state, then use since the last full charge, asleep and in use per hour, and what kept it awake, all as statements.
