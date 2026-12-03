@@ -28,7 +28,18 @@ import java.util.List;
 public class PagerService extends AccessibilityService {
     private static final int MAX_NODES = 2000;
 
-    @Override public void onAccessibilityEvent(AccessibilityEvent event) {}
+    /** Per-app refresh: when another app comes to the front, apply its profile (or the default). */
+    @Override public void onAccessibilityEvent(AccessibilityEvent event) {
+        if (event.getEventType() != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED || event.getPackageName() == null) return;
+        String pkg = event.getPackageName().toString();
+        if (pkg.equals("android") || pkg.equals("com.android.systemui") || isKeyboard(pkg)) return;
+        Profiles.apply(this, pkg);
+    }
+
+    private boolean isKeyboard(String pkg) {
+        String ime = android.provider.Settings.Secure.getString(getContentResolver(), android.provider.Settings.Secure.DEFAULT_INPUT_METHOD);
+        return ime != null && ime.startsWith(pkg + "/");
+    }
     @Override public void onInterrupt() {}
 
     /** At screen-off, put the e-ink clock page on top so it is what the panel shows at wake.

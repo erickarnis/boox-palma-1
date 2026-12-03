@@ -58,7 +58,12 @@ final class Root {
                 "echo motion_wf=$(getprop persist.boox.epdc.motion_wf)\n" +
                 "echo wf=$(getprop persist.boox.epdc.wf)\n" +
                 "echo clean_after=$(getprop persist.boox.epdc.clean_after)\n" +
-                "echo rotation=$(settings get system user_rotation)\n");
+                "echo rotation=$(settings get system user_rotation)\n" +
+                "echo airplane=$(settings get global airplane_mode_on)\n" +
+                "echo zen=$(settings get global zen_mode)\n" +
+                "echo font=$(settings get system font_scale)\n" +
+                "echo density=$(wm density | sed -n 's/Override density: //p')\n" +
+                "echo density0=$(wm density | sed -n 's/Physical density: //p')\n");
         Map<String, String> m = new HashMap<>();
         if (out == null || !out.contains("wifi=")) return m;
         for (String line : out.split("\n")) {
@@ -104,6 +109,28 @@ final class Root {
     static boolean rotation(int r) {
         if (r != 1 && r != 3) return false;
         return run("setprop persist.palma.rotation " + r + "\nwm user-rotation lock " + r) != null;
+    }
+
+    static boolean airplane(boolean on) { return run("cmd connectivity airplane-mode " + (on ? "enable" : "disable")) != null; }
+    static boolean dnd(boolean on) { return run("cmd notification set_dnd " + (on ? "on" : "off")) != null; }
+
+    static final int[] FONT_PCT = {85, 100, 115, 130, 150};
+    static boolean fontScale(int pct) {
+        for (int f : FONT_PCT) if (f == pct) return run("settings put system font_scale " + (pct / 100) + "." + String.format(java.util.Locale.ROOT, "%02d", pct % 100)) != null;
+        return false;
+    }
+
+    static final int[] DENSITY = {220, 240, 260, 280, 300};
+    static boolean density(int d) {
+        for (int v : DENSITY) if (v == d) return run("wm density " + d) != null;
+        return false;
+    }
+
+    /** One app's refresh profile: scroll mode (0 jump, 1 black and white) and waveform (255 standard, 5 gentler). */
+    static boolean profile(int motion, int wf) {
+        if ((motion != 0 && motion != 1) || (wf != 255 && wf != 5)) return false;
+        return run("setprop persist.boox.epdc.motion_wf " + motion + "\nsetprop persist.boox.epdc.motion_clean_um " + motion +
+                "\nsetprop persist.boox.epdc.wf " + wf) != null;
     }
 
     static String scan() {

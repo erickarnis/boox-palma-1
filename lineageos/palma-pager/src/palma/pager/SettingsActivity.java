@@ -51,8 +51,9 @@ import java.util.regex.Pattern;
  * beside it. Pages instead of scrolling (Vol Down / Vol Up, or tap the rail), no colour, no motion.
  */
 public class SettingsActivity extends Activity {
-    private static final int MAIN = 0, NETWORKS = 1, PASSWORD = 2;
-    private static final int MAIN_PAGES = 3, ROWS_PER_PAGE = 9;
+    private static final int MAIN = 0, NETWORKS = 1, PASSWORD = 2, APPS = 3, APP = 4;
+    private static final int MAIN_PAGES = 5, ROWS_PER_PAGE = 9, APP_ROWS = 8;
+    private static final String[] TITLES = {"Palma", "Sound and quiet", "Refresh", "Display and sleep", "Device"};
 
     private final Handler ui = new Handler(Looper.getMainLooper());
     private final ExecutorService bg = Executors.newSingleThreadExecutor();
@@ -65,6 +66,8 @@ public class SettingsActivity extends Activity {
     private String notice;                     // one line of feedback under the title
     private Intent battery;
 
+    private List<String[]> apps;               // launchable apps: {label, package}, by label
+    private String[] appSel;                   // the app whose profile is open
     private List<Net> nets;                    // scan results, strongest first; null while scanning
     private Net joining;
     private boolean showPassword;
@@ -154,6 +157,8 @@ public class SettingsActivity extends Activity {
     public void onBackPressed() {
         if (mode == PASSWORD) { mode = NETWORKS; render(); }
         else if (mode == NETWORKS) { mode = MAIN; page = 0; render(); }
+        else if (mode == APP) { mode = APPS; page = appsPage; render(); }
+        else if (mode == APPS) { mode = MAIN; page = 2; render(); }
         else { finish(); overridePendingTransition(0, 0); }
     }
 
@@ -165,6 +170,7 @@ public class SettingsActivity extends Activity {
     private int pageCount() {
         if (mode == MAIN) return MAIN_PAGES;
         if (mode == NETWORKS) return nets == null ? 1 : Math.max(1, (nets.size() + ROWS_PER_PAGE - 1) / ROWS_PER_PAGE);
+        if (mode == APPS) return apps == null ? 1 : Math.max(1, (apps.size() + APP_ROWS - 1) / APP_ROWS);
         return 1;
     }
 
@@ -179,7 +185,12 @@ public class SettingsActivity extends Activity {
             ui.post(() -> {
                 boolean changed = st == null || !st.equals(s);
                 st = s;
-                if (!s.isEmpty()) last = s;
+                if (!s.isEmpty()) {
+                    last = s;
+                    if (!prefs.contains("g_motion")) {   // first run: the current shim settings become the default
+                        prefs.edit().putInt("g_motion", num("motion_wf", 0) == 1 ? 1 : 0).putInt("g_wf", num("wf", 255) == 5 ? 5 : 255).apply();
+                    }
+                }
                 if (changed) render();
             });
         });
@@ -209,6 +220,8 @@ public class SettingsActivity extends Activity {
         if (page >= n) page = n - 1;
         if (mode == MAIN) renderMain();
         else if (mode == NETWORKS) renderNetworks();
+        else if (mode == APPS) renderApps();
+        else if (mode == APP) renderApp();
         else renderPassword();
         footLeft.setText(n > 1 ? "Page " + (page + 1) + " of " + n : "");
         footRight.setText(n > 1 && page < n - 1 ? "Vol Down: next page" : mode == MAIN ? "" : "Back: return");
@@ -252,7 +265,7 @@ public class SettingsActivity extends Activity {
     }
 
     private void renderMain() {
-        header(page == 0 ? "Palma" : page == 1 ? "Refresh and sleep" : "Device");
+        header(TITLES[page]);
         if (st == null) { statement(null, "Reading settings."); return; }
         if (!rootOk()) {
             statement(null, "Palma needs root to change these settings. Allow it in Magisk, then come back.");
@@ -260,7 +273,7 @@ public class SettingsActivity extends Activity {
                 button("Try again", false, v -> refreshStatus()));
             return;
         }
-        if (page == 0) pageOne(); else if (page == 1) pageTwo(); else pageThree();
+        if (page == 0) pageOne(); else if (page == 1) pageSound(); else if (page == 2) pageTwo(); else if (page == 3) pageText(); else pageThree();
     }
 
     private void pageOne() {
@@ -300,7 +313,7 @@ public class SettingsActivity extends Activity {
         boolean jumps = num("motion_wf", 0) == 0;
         statement("Refresh", jumps ? ": the screen jumps when content moves." : ": moving content draws in black and white.");
         row(button("Full refresh now", false, v -> act(Root::fullRefresh)),
-            button("Refresh modes", false, v -> { page = 1; render(); }));
+            button("Refresh modes", false, v -> { page = 2; render(); }));
     }
 
     private void setLight(int br, int ct) {
@@ -310,33 +323,28 @@ public class SettingsActivity extends Activity {
     }
 
     private void pageTwo() {
-        boolean jumps = num("motion_wf", 0) == 0;
+        int dm = Profiles.defMotion(this), dw = Profiles.defWf(this);
+        boolean jumps = dm == 0;
         statement("While scrolling", jumps ? ", the screen jumps to where content stops." : ", content draws in black and white, then once more in full.");
-        row(button("Jump", jumps, v -> act(() -> Root.prop("persist.boox.epdc.motion_wf", 0) & Root.prop("persist.boox.epdc.motion_clean_um", 0))),
-            button("Black and white", !jumps, v -> act(() -> Root.prop("persist.boox.epdc.motion_wf", 1) & Root.prop("persist.boox.epdc.motion_clean_um", 1))));
+        row(button("Jump", jumps, v -> setDefault(0, dw)),
+            button("Black and white", !jumps, v -> setDefault(1, dw)));
         content.addView(rule());
 
-        boolean gentle = num("wf", 255) == 5;
+        boolean gentle = dw == 5;
         statement("Updates", gentle ? " use the gentler waveform: less flashing, a little more ghosting." : " use the standard waveform.");
-        row(button("Standard", !gentle, v -> act(() -> Root.prop("persist.boox.epdc.wf", 255))),
-            button("Gentler", gentle, v -> act(() -> Root.prop("persist.boox.epdc.wf", 5))));
+        row(button("Standard", !gentle, v -> setDefault(dm, 255)),
+            button("Gentler", gentle, v -> setDefault(dm, 5)));
+        content.addView(rule());
+
+        int own = Profiles.ownCount(this);
+        statement("Per-app refresh", own == 0 ? ": every app uses the settings above." : ": " + own + (own == 1 ? " app has its own." : " apps have their own."));
+        row(button("Choose apps", false, v -> openApps()));
         content.addView(rule());
 
         boolean clean = num("clean_after", 0) > 0;
         statement("Clean-up refresh", clean ? " flashes the screen after 10 updates, to clear ghosting." : " is off. Use Full refresh now when ghosting builds up.");
         row(button("Off", !clean, v -> act(() -> Root.prop("persist.boox.epdc.clean_after", 0))),
             button("After 10 updates", clean, v -> act(() -> Root.prop("persist.boox.epdc.clean_after", 10))));
-        content.addView(rule());
-
-        int min = Settings.System.getInt(getContentResolver(), Settings.System.SCREEN_OFF_TIMEOUT, 300000) / 60000;
-        statement("Screen sleeps", " after " + min + (min == 1 ? " minute." : " minutes."));
-        int[] opts = {1, 2, 5, 10, 30};
-        View[] bs = new View[opts.length];
-        for (int i = 0; i < opts.length; i++) {
-            final int m = opts[i];
-            bs[i] = button(m + " min", m == min, v -> act(() -> Root.sleepAfter(m)));
-        }
-        row(bs);
     }
 
     private void pageThree() {
@@ -364,7 +372,156 @@ public class SettingsActivity extends Activity {
         row(button("All settings", false, v -> launch(new Intent(Settings.ACTION_SETTINGS))),
             button("Display", false, v -> launch(new Intent(Settings.ACTION_DISPLAY_SETTINGS))),
             button("Battery", false, v -> launch(new Intent(Intent.ACTION_POWER_USAGE_SUMMARY))),
-            button("Apps", false, v -> launch(new Intent(Settings.ACTION_APPLICATION_SETTINGS))));
+            button("Apps", false, v -> launch(new Intent(Settings.ACTION_APPLICATION_SETTINGS))),
+            button("Keyboard", false, v -> launch(new Intent(Settings.ACTION_INPUT_METHOD_SETTINGS))));
+    }
+
+    private void setDefault(int motion, int wf) {
+        prefs.edit().putInt("g_motion", motion).putInt("g_wf", wf).apply();
+        Profiles.noteApplied(motion, wf);   // Palma itself runs the default
+        act(() -> Root.profile(motion, wf));
+    }
+
+    private void pageSound() {
+        android.media.AudioManager am = getSystemService(android.media.AudioManager.class);
+        int max = am.getStreamMaxVolume(android.media.AudioManager.STREAM_MUSIC), cur = am.getStreamVolume(android.media.AudioManager.STREAM_MUSIC);
+        statement("Volume", cur == 0 ? " is off." : " " + cur + " of " + max + ".");
+        int[] steps = new int[9];
+        for (int i = 0; i < 9; i++) steps[i] = Math.round(i * max / 8f);
+        scale(steps, cur, v -> { am.setStreamVolume(android.media.AudioManager.STREAM_MUSIC, v, 0); render(); }, "Off", null);
+        LinearLayout.LayoutParams gap = new LinearLayout.LayoutParams(-1, dp(20));
+        content.addView(new View(this), gap);
+        content.addView(rule());
+
+        boolean dnd = num("zen", 0) != 0;
+        statement("Do Not Disturb", dnd ? " is on. Notifications stay silent." : " is off.");
+        row(button("On", dnd, v -> act(() -> Root.dnd(true))),
+            button("Off", !dnd, v -> act(() -> Root.dnd(false))));
+        content.addView(rule());
+
+        boolean air = num("airplane", 0) == 1;
+        statement("Airplane mode", air ? " is on. Wi-Fi and Bluetooth stay off unless you turn them on." : " is off.");
+        row(button("On", air, v -> act(() -> Root.airplane(true))),
+            button("Off", !air, v -> act(() -> Root.airplane(false))));
+    }
+
+    private void pageText() {
+        int pct = 100;
+        try { pct = Math.round(Float.parseFloat(st.get("font")) * 100); } catch (Exception ignored) {}
+        statement("Text size", " " + pct + "%.");
+        final int curPct = pct;
+        scale(Root.FONT_PCT, curPct, v -> act(() -> Root.fontScale(v)), null, null);
+        captions("Smaller", "Larger");
+        content.addView(rule());
+
+        int d = num("density", 0), d0 = num("density0", 300);
+        if (d == 0) d = d0;
+        statement("Display size", " " + d + (d == d0 ? ", the panel's own." : ". The panel's own is " + d0 + "."));
+        scale(Root.DENSITY, d, v -> act(() -> Root.density(v)), null, null);
+        captions("More fits", "Larger");
+        content.addView(rule());
+
+        int min = Settings.System.getInt(getContentResolver(), Settings.System.SCREEN_OFF_TIMEOUT, 300000) / 60000;
+        statement("Screen sleeps", " after " + min + (min == 1 ? " minute." : " minutes."));
+        int[] opts = {1, 2, 5, 10, 30};
+        View[] bs = new View[opts.length];
+        for (int i = 0; i < opts.length; i++) {
+            final int m = opts[i];
+            bs[i] = button(m + " min", m == min, v -> act(() -> Root.sleepAfter(m)));
+        }
+        row(bs);
+    }
+
+    private void captions(String left, String right) {
+        LinearLayout ends = new LinearLayout(this);
+        TextView l = text(18, false), r = text(18, false);
+        l.setText(left);
+        r.setText(right);
+        r.setGravity(Gravity.END);
+        ends.addView(l, new LinearLayout.LayoutParams(0, -2, 1f));
+        ends.addView(r, new LinearLayout.LayoutParams(0, -2, 1f));
+        LinearLayout.LayoutParams el = new LinearLayout.LayoutParams(-1, -2);
+        el.topMargin = dp(6);
+        el.bottomMargin = dp(20);
+        content.addView(ends, el);
+    }
+
+    // ---- per-app refresh -----------------------------------------------------------------------
+
+    private int appsPage;
+
+    private void openApps() {
+        if (apps == null) {
+            Intent i = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER);
+            Map<String, String> byPkg = new HashMap<>();
+            for (android.content.pm.ResolveInfo r : getPackageManager().queryIntentActivities(i, 0)) {
+                String pkg = r.activityInfo.packageName;
+                if (pkg.equals(getPackageName())) continue;
+                byPkg.put(pkg, r.loadLabel(getPackageManager()).toString());
+            }
+            apps = new ArrayList<>();
+            for (Map.Entry<String, String> e : byPkg.entrySet()) apps.add(new String[] {e.getValue(), e.getKey()});
+            apps.sort((a, b) -> a[0].compareToIgnoreCase(b[0]));
+            Map<String, Integer> seen = new HashMap<>();
+            for (String[] a : apps) seen.merge(a[0].toLowerCase(), 1, Integer::sum);
+            for (String[] a : apps) if (seen.get(a[0].toLowerCase()) > 1) a[0] = a[0] + " (" + source(a[1]) + ")";
+        }
+        mode = APPS;
+        page = 0;
+        render();
+    }
+
+    private static String source(String pkg) {
+        if (pkg.startsWith("com.onyx")) return "Boox";
+        if (pkg.startsWith("org.lineageos")) return "LineageOS";
+        if (pkg.startsWith("com.android") || pkg.startsWith("com.google")) return "Android";
+        return pkg;
+    }
+
+    private void renderApps() {
+        header("Per-app refresh");
+        statement(null, "An app set here switches refresh when it opens. The rest use the defaults.");
+        int from = page * APP_ROWS, to = Math.min(apps.size(), from + APP_ROWS);
+        LinearLayout.LayoutParams top = new LinearLayout.LayoutParams(-1, dp(16));
+        content.addView(new View(this), top);
+        content.addView(rule());
+        for (int i = from; i < to; i++) {
+            String[] a = apps.get(i);
+            LinearLayout r = new LinearLayout(this);
+            r.setGravity(Gravity.CENTER_VERTICAL);
+            TextView name = text(22, false);
+            name.setText(a[0]);
+            name.setSingleLine(true);
+            name.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            TextView s = text(18, false);
+            int[] w = Profiles.wanted(this, a[1]);
+            s.setText(Profiles.hasOwn(this, a[1]) ? Profiles.describe(w[0], w[1]) : "Default");
+            r.addView(name, new LinearLayout.LayoutParams(0, -2, 1f));
+            r.addView(s);
+            r.setOnClickListener(v -> { appSel = a; appsPage = page; mode = APP; render(); });
+            content.addView(r, new LinearLayout.LayoutParams(-1, dp(64)));
+            content.addView(rule());
+        }
+    }
+
+    private void renderApp() {
+        header(appSel[0]);
+        String pkg = appSel[1];
+        int m = Profiles.appMotion(this, pkg), w = Profiles.appWf(this, pkg);
+        statement("While scrolling", m < 0 ? ", this app follows the default." : m == 1 ? ", this app draws in black and white." : ", this app jumps.");
+        row(button("Default", m < 0, v -> setOwn("m:" + pkg, -1)),
+            button("Jump", m == 0, v -> setOwn("m:" + pkg, 0)),
+            button("Black and white", m == 1, v -> setOwn("m:" + pkg, 1)));
+        content.addView(rule());
+        statement("Updates", w < 0 ? " follow the default." : w == 5 ? " use the gentler waveform." : " use the standard waveform.");
+        row(button("Default", w < 0, v -> setOwn("w:" + pkg, -1)),
+            button("Standard", w == 255, v -> setOwn("w:" + pkg, 255)),
+            button("Gentler", w == 5, v -> setOwn("w:" + pkg, 5)));
+    }
+
+    private void setOwn(String key, int value) {
+        if (value < 0) prefs.edit().remove(key).apply(); else prefs.edit().putInt(key, value).apply();
+        render();
     }
 
     private void setComponent(ComponentName c, boolean on) {

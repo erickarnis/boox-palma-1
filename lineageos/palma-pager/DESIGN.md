@@ -224,4 +224,8 @@ The wake screen in the same world: time at 104sp, date at 24sp, a full-width rul
 
 ### Level scale
 
-A row of nine square cells sharing 1px rules, each at least 48dp wide and 56dp tall, numbered in 20sp tabular figures. One tap sets that level; the current level is the reversed cell (Reversal Rule). Steps are bunched where the eye notices change: brightness Off, 1, 2, 3, 5, 8, 12, 18, 28; warmth 0 to 24 in threes, with "Cooler" and "Warmer" captions under the ends. Replaced the Dimmer/Brighter buttons around a 64sp number (2026-12-02): stepping by twos was tedious and skipped level 1.
+A row of square cells (nine for light and volume, five for text and display size) sharing 1px rules, each at least 48dp wide and 56dp tall, numbered in 20sp tabular figures. One tap sets that level; the current level is the reversed cell (Reversal Rule). Steps are bunched where the eye notices change: brightness Off, 1, 2, 3, 5, 8, 12, 18, 28; warmth 0 to 24 in threes, with "Cooler" and "Warmer" captions under the ends. Replaced the Dimmer/Brighter buttons around a 64sp number (2026-12-02): stepping by twos was tedious and skipped level 1.
+
+### Sub-page list rows
+
+Networks and per-app refresh share one row: name at 22sp on the left, state at 18sp on the right ("Connected", "Locked", "Default", "Black and white, gentler"), 64dp tall, a 1px rule under each, paged (no scrolling). Duplicate app names carry their source in brackets ("Calculator (Boox)").

@@ -166,8 +166,14 @@ adb shell appops set --uid org.koreader.launcher.fdroid MANAGE_EXTERNAL_STORAGE 
 
 **Settings: Palma.** [`lineageos/palma-pager`](../lineageos/palma-pager) is also an e-ink settings app, "Palma" in the app list (or hold Vol Up anywhere). Each setting is one sentence of state with its buttons beside it, black on white, in pages turned with the volume keys:
 - Page 1: Wi-Fi (on/off, choose a network and type its password), Bluetooth, front light (Boox brightness 0–28 and warmth 0–24, which Android's own brightness slider doesn't reach; tap a level in each scale, 1 is the dimmest before off, 24 the warmest; [`palma-gsi-fixes`](../lineageos/modules/palma-gsi-fixes) sets the light at boot from `persist.palma.light.br` / `.ct`, default 1 and 24), refresh (full refresh now).
-- Page 2: scrolling mode (jump or black and white), waveform, clean-up refresh, sleep timeout.
-- Page 3: volume keys, screen upright or upside down, clock page on/off, links into Android settings.
+- Page 2, sound and quiet: media volume (a scale, since the volume keys turn pages), Do Not Disturb, airplane mode.
+- Page 3, refresh: the default scrolling mode (jump or black and white) and waveform, clean-up refresh, and **per-app refresh**: any app can have its own scrolling mode and waveform, switched by the pager service when that app comes to the front (Boox-style).
+- Page 4, display and sleep: text size, display size, sleep timeout.
+- Page 5, device: volume keys, screen upright or upside down, clock page on/off, links into Android settings (including Keyboard).
+
+**Keyboard:** [Simple Keyboard](https://f-droid.org/packages/rkr.simplekeyboard.inputmethod/) (F-Droid, no internet permission). In its settings turn off "Popup on keypress" (every pop-up is two more screen updates) and pick a light theme. `adb shell ime set rkr.simplekeyboard.inputmethod/.latin.LatinIME`.
+
+**Testing note:** `adb shell am force-stop palma.pager` unbinds the pager service until accessibility settings change; re-enable it with the two `settings put secure ...` lines above.
 
 It needs root: grant it in Magisk the first time. Every tap makes one screen update (no pressed states, no interim messages); turn off Magisk's toast for it (Magisk → Superuser → Palma → notifications off), since each toast is two more updates. The design is recorded in [`DESIGN.md`](../lineageos/palma-pager/DESIGN.md).
 

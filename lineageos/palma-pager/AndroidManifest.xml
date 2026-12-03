@@ -1,7 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="palma.pager"
-    android:versionCode="4" android:versionName="2.0">
+    android:versionCode="5" android:versionName="2.1">
     <uses-permission android:name="android.permission.SET_WALLPAPER" />
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+    </queries>
     <application android:label="@string/app_name" android:allowBackup="false">
         <service android:name=".PagerService" android:exported="true" android:label="@string/service_name"
             android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
