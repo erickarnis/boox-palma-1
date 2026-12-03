@@ -53,7 +53,7 @@ import java.util.regex.Pattern;
 public class SettingsActivity extends Activity {
     private static final int MAIN = 0, NETWORKS = 1, PASSWORD = 2, APPS = 3, APP = 4, RECENTS = 5;
     static final String EXTRA_RECENTS = "palma.recents";
-    private static final int RECENT_ROWS = 9;
+    private static final int RECENT_ROWS = 4;   // cards per page (2 x 2)
     private static final int MAIN_PAGES = 5, ROWS_PER_PAGE = 9, APP_ROWS = 8;
     private static final String[] TITLES = {"Palma", "Sound and quiet", "Refresh", "Display and sleep", "Device"};
 
@@ -181,7 +181,14 @@ public class SettingsActivity extends Activity {
 
     private void turn(int d) {
         int n = pageCount(), p = Math.max(0, Math.min(n - 1, page + d));
-        if (p != page) { page = p; render(); }
+        if (p == page) return;
+        if (mode == RECENTS && tasks != null) {
+            List<Task> list = tasks;
+            bg.execute(() -> { loadThumbs(list, p); ui.post(() -> { page = p; render(); }); });
+            return;
+        }
+        page = p;
+        render();
     }
 
     private int pageCount() {
@@ -777,6 +784,7 @@ public class SettingsActivity extends Activity {
 
     private static final class Task { int id; String pkg, cls, label; long idleSec; }
     private List<Task> tasks;
+    private final Map<Integer, android.graphics.Bitmap> thumbs = new HashMap<>();
 
     private static final Pattern RECENT = Pattern.compile("^\\s*\\* Recent #\\d+: Task\\{\\S+ #(\\d+) type=(\\S+)");
     private static final Pattern IDLE = Pattern.compile("inactive for (\\d+)s");
@@ -787,10 +795,54 @@ public class SettingsActivity extends Activity {
         tasks = null;
         notice = null;
         render();
+        thumbs.clear();
         bg.execute(() -> {
             List<Task> list = readRecents();
+            loadThumbs(list, 0);
             ui.post(() -> { tasks = list; render(); });
         });
+    }
+
+    /** Loads the snapshot (or a grey icon) for every card on one page; off the main thread. */
+    private void loadThumbs(List<Task> list, int pg) {
+        int from = pg * RECENT_ROWS, to = Math.min(list.size(), from + RECENT_ROWS);
+        for (int i = from; i < to; i++) {
+            Task t = list.get(i);
+            if (thumbs.containsKey(t.id)) continue;
+            android.graphics.Bitmap b = null;
+            byte[] jpg = Root.snapshot(t.id);
+            if (jpg == null && i == 0) {   // the app just left is written a moment after it leaves
+                try { Thread.sleep(800); } catch (InterruptedException e) { return; }
+                jpg = Root.snapshot(t.id);
+            }
+            if (jpg != null) b = android.graphics.BitmapFactory.decodeByteArray(jpg, 0, jpg.length);
+            if (b == null) b = iconBitmap(t.pkg);
+            if (b != null) synchronized (thumbs) { thumbs.put(t.id, grey(b)); }
+        }
+    }
+
+    private android.graphics.Bitmap iconBitmap(String pkg) {
+        try {
+            android.graphics.drawable.Drawable d = getPackageManager().getApplicationIcon(pkg);
+            int size = dp(96);
+            android.graphics.Bitmap b = android.graphics.Bitmap.createBitmap(size * 2, size * 2, android.graphics.Bitmap.Config.ARGB_8888);
+            android.graphics.Canvas c = new android.graphics.Canvas(b);
+            c.drawColor(Color.WHITE);
+            d.setBounds(size / 2, size / 2, size * 3 / 2, size * 3 / 2);
+            d.draw(c);
+            return b;
+        } catch (Exception e) { return null; }
+    }
+
+    private static android.graphics.Bitmap grey(android.graphics.Bitmap src) {
+        android.graphics.Bitmap out = android.graphics.Bitmap.createBitmap(src.getWidth(), src.getHeight(), android.graphics.Bitmap.Config.ARGB_8888);
+        android.graphics.Canvas c = new android.graphics.Canvas(out);
+        android.graphics.ColorMatrix m = new android.graphics.ColorMatrix();
+        m.setSaturation(0);
+        android.graphics.Paint p = new android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG);
+        p.setColorFilter(new android.graphics.ColorMatrixColorFilter(m));
+        c.drawBitmap(src, 0, 0, p);
+        return out;
     }
 
     private List<Task> readRecents() {
@@ -832,28 +884,80 @@ public class SettingsActivity extends Activity {
 
     private void renderRecents() {
         header("Recent apps");
-        if (tasks == null) { statement(null, "Reading recent apps."); return; }
+        if (tasks == null) return;   // the cards arrive in one draw
         if (tasks.isEmpty()) { statement(null, "No recent apps."); return; }
         int from = page * RECENT_ROWS, to = Math.min(tasks.size(), from + RECENT_ROWS);
+        LinearLayout rowView = null;
         for (int i = from; i < to; i++) {
-            Task t = tasks.get(i);
-            LinearLayout r = new LinearLayout(this);
-            r.setGravity(Gravity.CENTER_VERTICAL);
-            TextView name = text(22, false);
-            name.setText(t.label);
-            name.setSingleLine(true);
-            name.setEllipsize(android.text.TextUtils.TruncateAt.END);
-            TextView when = text(18, false);
-            when.setText(ago(t.idleSec));
-            when.setPadding(dp(8), 0, dp(12), 0);
-            r.addView(name, new LinearLayout.LayoutParams(0, -2, 1f));
-            r.addView(when);
-            r.addView(button("Close", false, v -> closeTasks(java.util.Collections.singletonList(t))));
-            r.setOnClickListener(v -> switchTo(t));
-            content.addView(r, new LinearLayout.LayoutParams(-1, dp(72)));
-            content.addView(rule());
+            if ((i - from) % 2 == 0) {
+                rowView = new LinearLayout(this);
+                LinearLayout.LayoutParams rl = new LinearLayout.LayoutParams(-1, -2);
+                rl.topMargin = dp(i == from ? 20 : 12);
+                content.addView(rowView, rl);
+            }
+            LinearLayout.LayoutParams cl = new LinearLayout.LayoutParams(0, -2, 1f);
+            if ((i - from) % 2 == 1) cl.leftMargin = dp(12);
+            rowView.addView(card(tasks.get(i)), cl);
+        }
+        if ((to - from) % 2 == 1) {   // keep a lone last card at half width
+            LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(0, 1, 1f);
+            sl.leftMargin = dp(12);
+            rowView.addView(new View(this), sl);
         }
         row(button("Close all", false, v -> closeTasks(new ArrayList<>(tasks))));
+    }
+
+    /** One app: the top of its last screen (or its icon), its name and age, and a Close strip. */
+    private View card(Task t) {
+        LinearLayout c = new LinearLayout(this);
+        c.setOrientation(LinearLayout.VERTICAL);
+        c.setBackground(border(false));
+        c.setPadding(1, 1, 1, 1);
+
+        android.widget.ImageView img = new android.widget.ImageView(this);
+        android.graphics.Bitmap bmp;
+        synchronized (thumbs) { bmp = thumbs.get(t.id); }
+        img.setBackgroundColor(Color.WHITE);
+        if (bmp != null) {
+            img.setImageBitmap(bmp);
+            img.setScaleType(android.widget.ImageView.ScaleType.MATRIX);
+            img.addOnLayoutChangeListener((v, l, tp, r, bt, ol, ot, or, ob) -> topCrop(img, bmp));
+        }
+        img.setOnClickListener(v -> switchTo(t));
+        c.addView(img, new LinearLayout.LayoutParams(-1, dp(230)));
+        c.addView(rule());
+
+        LinearLayout label = new LinearLayout(this);
+        label.setOrientation(LinearLayout.VERTICAL);
+        label.setPadding(dp(12), dp(10), dp(12), dp(10));
+        TextView name = text(20, false);
+        name.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        name.setText(t.label);
+        name.setSingleLine(true);
+        name.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        TextView when = text(18, false);
+        when.setText(ago(t.idleSec));
+        label.addView(name);
+        label.addView(when);
+        label.setOnClickListener(v -> switchTo(t));
+        c.addView(label);
+        c.addView(rule());
+
+        TextView close = text(20, false);
+        close.setText("Close");
+        close.setGravity(Gravity.CENTER);
+        close.setOnClickListener(v -> closeTasks(java.util.Collections.singletonList(t)));
+        c.addView(close, new LinearLayout.LayoutParams(-1, dp(52)));
+        return c;
+    }
+
+    /** Scale the picture to the card's width and show its top. */
+    private static void topCrop(android.widget.ImageView v, android.graphics.Bitmap b) {
+        if (v.getWidth() == 0 || b.getWidth() == 0) return;
+        float s = (float) v.getWidth() / b.getWidth();
+        android.graphics.Matrix m = new android.graphics.Matrix();
+        m.setScale(s, s);
+        v.setImageMatrix(m);
     }
 
     private static String ago(long s) {
@@ -887,7 +991,9 @@ public class SettingsActivity extends Activity {
         bg.execute(() -> {
             for (Task t : list) Root.closeTask(t.id);
             List<Task> fresh = readRecents();
-            ui.post(() -> { tasks = fresh; render(); });
+            int pg = Math.min(page, Math.max(0, (fresh.size() - 1) / RECENT_ROWS));
+            loadThumbs(fresh, pg);
+            ui.post(() -> { tasks = fresh; page = pg; render(); });
         });
     }
 

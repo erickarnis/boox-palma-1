@@ -133,6 +133,23 @@ final class Root {
                 "\nsetprop persist.boox.epdc.wf " + wf) != null;
     }
 
+    /** A task's snapshot (the image Android's own recents shows), or null. Read as bytes, never stored. */
+    static byte[] snapshot(int taskId) {
+        if (taskId <= 0) return null;
+        for (String su : new String[] {"su", "/debug_ramdisk/su"}) {
+            try {
+                Process p = new ProcessBuilder(su, "-c", "cat /data/system_ce/0/snapshots/*/" + taskId + "_reduced.jpg").start();
+                java.io.ByteArrayOutputStream b = new java.io.ByteArrayOutputStream();
+                byte[] buf = new byte[16384];
+                int n;
+                try (java.io.InputStream in = p.getInputStream()) { while ((n = in.read(buf)) > 0) b.write(buf, 0, n); }
+                p.waitFor();
+                return b.size() > 0 ? b.toByteArray() : null;
+            } catch (Exception ignored) { }
+        }
+        return null;
+    }
+
     static String recents() { return run("dumpsys activity recents"); }
     static boolean closeTask(int id) { return id > 0 && run("am stack remove " + id) != null; }
 

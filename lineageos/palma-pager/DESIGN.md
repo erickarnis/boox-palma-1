@@ -232,4 +232,8 @@ Networks and per-app refresh share one row: name at 22sp on the left, state at 1
 
 ### Recent apps (app switcher)
 
-Replaces Android's animated screenshot carousel. Same frame, pages and rail. Each row (72dp) is the app name at 22sp, how long ago it was used at 18sp ("Now", "12 min ago", "4 h ago"), and a "Close" button; tapping the row switches to the app and the switcher leaves without animation. A "Close all" button follows the last row. Opened by holding Vol Down (0.6 s) or the "Recent apps" launcher entry.
+Replaces Android's animated screenshot carousel. The one place Palma uses cards, because the owner asked for a picture of each app: a 2 x 2 grid per page, 12dp gaps. Each card is a 1px black outline, square, no shadow, holding:
+- the top of the app's last screen, from Android's own task snapshot, scaled to the card width and shown in greyscale (230dp tall); the app's icon centred on white when there is no snapshot;
+- a 1px rule, then the name (20sp medium) and how long ago it was used (18sp: "Now", "12 min ago", "4 h ago");
+- a 1px rule and a full-width 52dp "Close" strip.
+Tapping the picture or the name switches to the app; the switcher leaves without animation. "Close all" follows the grid. A page's pictures load before it is drawn, so turning a page is one redraw. Opened by holding Vol Down (0.6 s) or the "Recent apps" launcher entry. Snapshots are read over root and never stored.
