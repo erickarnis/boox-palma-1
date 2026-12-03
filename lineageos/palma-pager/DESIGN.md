@@ -229,3 +229,7 @@ A row of square cells (nine for light and volume, five for text and display size
 ### Sub-page list rows
 
 Networks and per-app refresh share one row: name at 22sp on the left, state at 18sp on the right ("Connected", "Locked", "Default", "Black and white, gentler"), 64dp tall, a 1px rule under each, paged (no scrolling). Duplicate app names carry their source in brackets ("Calculator (Boox)").
+
+### Recent apps (app switcher)
+
+Replaces Android's animated screenshot carousel. Same frame, pages and rail. Each row (72dp) is the app name at 22sp, how long ago it was used at 18sp ("Now", "12 min ago", "4 h ago"), and a "Close" button; tapping the row switches to the app and the switcher leaves without animation. A "Close all" button follows the last row. Opened by holding Vol Down (0.6 s) or the "Recent apps" launcher entry.

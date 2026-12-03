@@ -76,7 +76,11 @@ public class PagerService extends AccessibilityService {
         if (!getSharedPreferences("palma", MODE_PRIVATE).getBoolean("page_keys", true)) return false;
         if (inPalma()) return false;   // Palma turns its own pages
         if (k == KeyEvent.KEYCODE_VOLUME_DOWN) {
-            if (e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0) page(true);
+            // A short press turns forward one page; a hold of 0.6 s opens Recent apps (decided on release).
+            if (e.getAction() == KeyEvent.ACTION_UP) {
+                if (e.getEventTime() - e.getDownTime() >= 600) openRecents();
+                else page(true);
+            }
             return true;
         }
         // Vol Up: a short press turns back one page, a hold of 0.6 s opens Palma (decided on release).
@@ -90,6 +94,13 @@ public class PagerService extends AccessibilityService {
     private boolean inPalma() {
         AccessibilityNodeInfo r = getRootInActiveWindow();
         return r != null && getPackageName().contentEquals(r.getPackageName() == null ? "" : r.getPackageName());
+    }
+
+    private void openRecents() {
+        try {
+            startActivity(new Intent(this, SettingsActivity.class).putExtra(SettingsActivity.EXTRA_RECENTS, true)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_NO_ANIMATION | Intent.FLAG_ACTIVITY_REORDER_TO_FRONT));
+        } catch (RuntimeException ex) { android.util.Log.w("palma-pager", "Recent apps not opened", ex); }
     }
 
     private void openPalma() {

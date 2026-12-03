@@ -51,7 +51,9 @@ import java.util.regex.Pattern;
  * beside it. Pages instead of scrolling (Vol Down / Vol Up, or tap the rail), no colour, no motion.
  */
 public class SettingsActivity extends Activity {
-    private static final int MAIN = 0, NETWORKS = 1, PASSWORD = 2, APPS = 3, APP = 4;
+    private static final int MAIN = 0, NETWORKS = 1, PASSWORD = 2, APPS = 3, APP = 4, RECENTS = 5;
+    static final String EXTRA_RECENTS = "palma.recents";
+    private static final int RECENT_ROWS = 9;
     private static final int MAIN_PAGES = 5, ROWS_PER_PAGE = 9, APP_ROWS = 8;
     private static final String[] TITLES = {"Palma", "Sound and quiet", "Refresh", "Display and sleep", "Device"};
 
@@ -122,7 +124,21 @@ public class SettingsActivity extends Activity {
             return WindowInsets.CONSUMED;
         });
         getWindow().getInsetsController().hide(WindowInsets.Type.statusBars());
-        render();
+        if (wantsRecents(getIntent())) openRecents(); else render();
+    }
+
+    @Override
+    protected void onNewIntent(Intent i) {
+        super.onNewIntent(i);
+        setIntent(i);
+        if (wantsRecents(i)) openRecents();
+        else if (mode == RECENTS) { mode = MAIN; page = 0; render(); }
+    }
+
+    /** The switcher opens from hold Vol Down (extra) or the "Recent apps" launcher entry (alias). */
+    private static boolean wantsRecents(Intent i) {
+        return i != null && (i.getBooleanExtra(EXTRA_RECENTS, false)
+                || (i.getComponent() != null && i.getComponent().getClassName().endsWith(".RecentsAlias")));
     }
 
     @Override
@@ -159,6 +175,7 @@ public class SettingsActivity extends Activity {
         else if (mode == NETWORKS) { mode = MAIN; page = 0; render(); }
         else if (mode == APP) { mode = APPS; page = appsPage; render(); }
         else if (mode == APPS) { mode = MAIN; page = 2; render(); }
+        else if (mode == RECENTS) { finish(); overridePendingTransition(0, 0); }
         else { finish(); overridePendingTransition(0, 0); }
     }
 
@@ -171,6 +188,7 @@ public class SettingsActivity extends Activity {
         if (mode == MAIN) return MAIN_PAGES;
         if (mode == NETWORKS) return nets == null ? 1 : Math.max(1, (nets.size() + ROWS_PER_PAGE - 1) / ROWS_PER_PAGE);
         if (mode == APPS) return apps == null ? 1 : Math.max(1, (apps.size() + APP_ROWS - 1) / APP_ROWS);
+        if (mode == RECENTS) return tasks == null ? 1 : Math.max(1, (tasks.size() + RECENT_ROWS - 1) / RECENT_ROWS);
         return 1;
     }
 
@@ -222,6 +240,7 @@ public class SettingsActivity extends Activity {
         else if (mode == NETWORKS) renderNetworks();
         else if (mode == APPS) renderApps();
         else if (mode == APP) renderApp();
+        else if (mode == RECENTS) renderRecents();
         else renderPassword();
         footLeft.setText(n > 1 ? "Page " + (page + 1) + " of " + n : "");
         footRight.setText(n > 1 && page < n - 1 ? "Vol Down: next page" : mode == MAIN ? "" : "Back: return");
@@ -349,7 +368,7 @@ public class SettingsActivity extends Activity {
 
     private void pageThree() {
         boolean keys = prefs.getBoolean("page_keys", true);
-        statement("Volume keys", keys ? " turn pages. Hold Vol Up to open Palma." : " change the volume.");
+        statement("Volume keys", keys ? " turn pages. Hold Vol Up for Palma, hold Vol Down for recent apps." : " change the volume.");
         row(button("Turn pages", keys, v -> { prefs.edit().putBoolean("page_keys", true).apply(); render(); }),
             button("Volume", !keys, v -> { prefs.edit().putBoolean("page_keys", false).apply(); render(); }));
         content.addView(rule());
@@ -752,6 +771,124 @@ public class SettingsActivity extends Activity {
     private void launch(Intent i) {
         if (i == null) return;
         try { startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); } catch (RuntimeException e) { notice = "Not available on this device"; render(); }
+    }
+
+    // ---- recent apps (the e-ink app switcher) ---------------------------------------------------
+
+    private static final class Task { int id; String pkg, cls, label; long idleSec; }
+    private List<Task> tasks;
+
+    private static final Pattern RECENT = Pattern.compile("^\\s*\\* Recent #\\d+: Task\\{\\S+ #(\\d+) type=(\\S+)");
+    private static final Pattern IDLE = Pattern.compile("inactive for (\\d+)s");
+
+    private void openRecents() {
+        mode = RECENTS;
+        page = 0;
+        tasks = null;
+        notice = null;
+        render();
+        bg.execute(() -> {
+            List<Task> list = readRecents();
+            ui.post(() -> { tasks = list; render(); });
+        });
+    }
+
+    private List<Task> readRecents() {
+        List<Task> list = new ArrayList<>();
+        String out = Root.recents();
+        if (out == null) return list;
+        Task t = null;
+        boolean keep = false;
+        for (String line : out.split("\n")) {
+            Matcher m = RECENT.matcher(line);
+            if (m.find()) {
+                if (t != null && keep && t.pkg != null) list.add(t);
+                t = new Task();
+                t.id = Integer.parseInt(m.group(1));
+                keep = m.group(2).equals("standard") || m.group(2).equals("undefined");
+                continue;
+            }
+            if (t == null) continue;
+            int i = line.indexOf("mActivityComponent=");
+            if (i >= 0 && t.pkg == null) {
+                String c = line.substring(i + 19).trim();
+                int slash = c.indexOf('/');
+                if (slash > 0) { t.pkg = c.substring(0, slash); t.cls = c.substring(slash + 1); if (t.cls.startsWith(".")) t.cls = t.pkg + t.cls; }
+            }
+            Matcher idle = IDLE.matcher(line);
+            if (idle.find() && line.contains("lastActiveTime")) t.idleSec = Long.parseLong(idle.group(1));
+        }
+        if (t != null && keep && t.pkg != null) list.add(t);
+        List<Task> shown = new ArrayList<>();
+        java.util.Set<String> seen = new java.util.HashSet<>();
+        for (Task k : list) {
+            if (k.pkg.equals(getPackageName()) || k.pkg.equals("com.android.launcher3") || !seen.add(k.pkg)) continue;
+            try { k.label = getPackageManager().getApplicationInfo(k.pkg, 0).loadLabel(getPackageManager()).toString(); }
+            catch (Exception e) { continue; }   // uninstalled
+            shown.add(k);
+        }
+        return shown;
+    }
+
+    private void renderRecents() {
+        header("Recent apps");
+        if (tasks == null) { statement(null, "Reading recent apps."); return; }
+        if (tasks.isEmpty()) { statement(null, "No recent apps."); return; }
+        int from = page * RECENT_ROWS, to = Math.min(tasks.size(), from + RECENT_ROWS);
+        for (int i = from; i < to; i++) {
+            Task t = tasks.get(i);
+            LinearLayout r = new LinearLayout(this);
+            r.setGravity(Gravity.CENTER_VERTICAL);
+            TextView name = text(22, false);
+            name.setText(t.label);
+            name.setSingleLine(true);
+            name.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            TextView when = text(18, false);
+            when.setText(ago(t.idleSec));
+            when.setPadding(dp(8), 0, dp(12), 0);
+            r.addView(name, new LinearLayout.LayoutParams(0, -2, 1f));
+            r.addView(when);
+            r.addView(button("Close", false, v -> closeTasks(java.util.Collections.singletonList(t))));
+            r.setOnClickListener(v -> switchTo(t));
+            content.addView(r, new LinearLayout.LayoutParams(-1, dp(72)));
+            content.addView(rule());
+        }
+        row(button("Close all", false, v -> closeTasks(new ArrayList<>(tasks))));
+    }
+
+    private static String ago(long s) {
+        if (s < 60) return "Now";
+        if (s < 3600) return (s / 60) + " min ago";
+        if (s < 86400) return (s / 3600) + " h ago";
+        return (s / 86400) + (s < 172800 ? " day ago" : " days ago");
+    }
+
+    private void switchTo(Task t) {
+        boolean moved = false;
+        try {
+            getSystemService(android.app.ActivityManager.class).moveTaskToFront(t.id, 0);
+            moved = true;
+        } catch (RuntimeException ignored) { }
+        if (!moved && t.cls != null) {
+            try {
+                startActivity(new Intent().setClassName(t.pkg, t.cls).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED));
+                moved = true;
+            } catch (RuntimeException ignored) { }
+        }
+        if (!moved) {
+            Intent i = getPackageManager().getLaunchIntentForPackage(t.pkg);
+            if (i != null) startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        }
+        finish();
+        overridePendingTransition(0, 0);
+    }
+
+    private void closeTasks(List<Task> list) {
+        bg.execute(() -> {
+            for (Task t : list) Root.closeTask(t.id);
+            List<Task> fresh = readRecents();
+            ui.post(() -> { tasks = fresh; render(); });
+        });
     }
 
     private int dp(int v) { return Math.round(v * getResources().getDisplayMetrics().density); }

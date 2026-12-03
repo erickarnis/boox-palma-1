@@ -180,6 +180,8 @@ adb shell appops set --uid org.koreader.launcher.fdroid MANAGE_EXTERNAL_STORAGE 
 - Page 4, display and sleep: text size, display size, sleep timeout.
 - Page 5, device: volume keys, screen upright or upside down, clock page on/off, links into Android settings (including Keyboard).
 
+**App switcher:** hold Vol Down (or open "Recent apps" from the launcher) for Palma's Recent apps: a paged list, most recent first, with how long ago each app was used and a Close button; tap a row to switch. It reads `dumpsys activity recents` and closes with `am stack remove <task>` (root). Android's own swipe-up-and-hold recents still works but is an animated carousel; use the volume key instead.
+
 **Keyboard:** [Simple Keyboard](https://f-droid.org/packages/rkr.simplekeyboard.inputmethod/) (F-Droid, no internet permission). In its settings turn off "Popup on keypress" (every pop-up is two more screen updates) and pick a light theme. `adb shell ime set rkr.simplekeyboard.inputmethod/.latin.LatinIME`.
 
 **Testing note:** `adb shell am force-stop palma.pager` unbinds the pager service until accessibility settings change; re-enable it with the two `settings put secure ...` lines above.

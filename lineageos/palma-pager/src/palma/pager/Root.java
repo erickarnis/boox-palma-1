@@ -133,6 +133,9 @@ final class Root {
                 "\nsetprop persist.boox.epdc.wf " + wf) != null;
     }
 
+    static String recents() { return run("dumpsys activity recents"); }
+    static boolean closeTask(int id) { return id > 0 && run("am stack remove " + id) != null; }
+
     static String scan() {
         return run("cmd wifi start-scan >/dev/null 2>&1; sleep 3; cmd wifi list-scan-results");
     }
