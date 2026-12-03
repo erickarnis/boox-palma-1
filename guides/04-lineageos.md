@@ -84,6 +84,15 @@ adb shell cmd overlay enable-exclusive --category com.android.internal.systemui.
 adb shell svc power stayon true                   # optional while testing: no commits while the display sleeps
 ```
 
+**Turn off doze (ambient display).** LineageOS runs its doze service whenever the screen is off. Nothing shows on this panel, but it holds a `dream:doze` wake lock, so the processor never suspends (measured: over 3 hours awake with the screen off). Also turn off the charging screensaver:
+
+```bash
+for k in doze_enabled doze_always_on doze_pulse_on_pick_up doze_tap_gesture doze_double_tap_gesture doze_wake_screen_gesture doze_quick_pickup_gesture screensaver_enabled; do adb shell settings put secure $k 0; done
+adb shell dumpsys power | grep mWakefulness    # screen off: Asleep, not Dozing
+```
+
+While it is charging, the Palma never suspends anyway: Boox's kernel holds `onyx_charging_lock` and the USB controller stays awake. Measure standby on battery (`adb shell dumpsys batterystats` after reconnecting).
+
 ## 5. E-ink theme
 
 Grayscale, a light theme, a plain white wallpaper and no animations. All of it stays after a reboot.
