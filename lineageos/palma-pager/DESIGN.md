@@ -246,3 +246,7 @@ Palma replaces four of Android's own surfaces, each opened by the usual gesture:
 - **Off screen**: before shutting down, Palma draws "Palma" and "Off. Hold the power button to start." and waits 1.5 s, so the e-ink glass keeps it while the Palma is off.
 - **Volume** (the volume keys while audio plays, or when page turning is off): a white box with a 1px outline near the top, "**Volume** 9 of 15." over a row of cells, one per step, filled black up to the level. It does not take touches and goes away 2.5 s after the last press.
 - **Battery** (Palma page 6): charge and charger state, then use since the last full charge, asleep and in use per hour, and what kept it awake, all as statements.
+
+### Clock page states
+
+E-ink keeps the clock page on the glass while the Palma sleeps, so the hint line says which state it is in: "Asleep. Press the power button to wake." while asleep, "Tap to open" when awake.

@@ -26,7 +26,7 @@ import java.util.Date;
  * Not a security screen: Android's own lock screen (PIN) still applies if one is set.
  */
 public class LockActivity extends Activity {
-    private TextView time, date, status;
+    private TextView time, date, status, hint;
 
     private final BroadcastReceiver updates = new BroadcastReceiver() {
         @Override public void onReceive(Context c, Intent i) {
@@ -66,8 +66,7 @@ public class LockActivity extends Activity {
         View spacer = new View(this);
         root.addView(spacer, new LinearLayout.LayoutParams(1, 0, 1f));
 
-        TextView hint = text(20, Typeface.create("sans-serif", Typeface.NORMAL));
-        hint.setText("Tap to open");
+        hint = text(20, Typeface.create("sans-serif", Typeface.NORMAL));
         hint.setGravity(Gravity.CENTER_HORIZONTAL);
         root.addView(hint, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
 
@@ -86,6 +85,8 @@ public class LockActivity extends Activity {
         super.onResume();
         IntentFilter f = new IntentFilter();
         f.addAction(Intent.ACTION_TIME_TICK);
+        f.addAction(Intent.ACTION_SCREEN_ON);
+        f.addAction(Intent.ACTION_SCREEN_OFF);
         f.addAction(Intent.ACTION_TIME_CHANGED);
         f.addAction(Intent.ACTION_TIMEZONE_CHANGED);
         f.addAction(Intent.ACTION_BATTERY_CHANGED);
@@ -107,6 +108,9 @@ public class LockActivity extends Activity {
     }
 
     private void refresh() {
+        // E-ink keeps this page on the glass while the Palma sleeps, so say which state it is in.
+        boolean awake = getSystemService(android.os.PowerManager.class).isInteractive();
+        hint.setText(awake ? "Tap to open" : "Asleep. Press the power button to wake.");
         Date now = new Date();
         time.setText(DateFormat.format(DateFormat.is24HourFormat(this) ? "H:mm" : "h:mm", now));
         date.setText(DateFormat.format("EEEE d MMMM", now));
