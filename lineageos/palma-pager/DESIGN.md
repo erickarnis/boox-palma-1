@@ -249,4 +249,4 @@ Palma replaces four of Android's own surfaces, each opened by the usual gesture:
 
 ### Clock page states
 
-E-ink keeps the clock page on the glass while the Palma sleeps, so the hint line says which state it is in: "Asleep. Press the power button to wake." while asleep, "Tap to open" when awake.
+E-ink keeps the last image on the glass while the Palma sleeps, so asleep and awake look alike. Tapping works either way: awake, a tap on the clock page opens the last app; asleep, Palma listens to the touch chip directly and one tap wakes the Palma and opens the last app, skipping the clock page. In deep sleep on battery only the chip's own gesture can wake the system, which is a double tap. The hint line still says which state the page was drawn in ("Asleep. Press the power button to wake." / "Tap to open") when that frame reaches the glass.

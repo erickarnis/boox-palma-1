@@ -91,7 +91,9 @@ for k in doze_enabled doze_always_on doze_pulse_on_pick_up doze_tap_gesture doze
 adb shell dumpsys power | grep mWakefulness    # screen off: Asleep, not Dozing
 ```
 
-**Touch can die after the screen sleeps.** Boox's touch driver (`fts_ts`) suspends on Boox's power-state notifier when the system enters "mem" and resumes only when the state leaves it; with doze off that resume can be missed, and the screen wakes with touch dead (`/sys/bus/i2c/drivers/fts_ts/1-0008/fts_irq` shows `irq_depth:1`). Restarting the driver brings it back: `echo 1-0008 > /sys/bus/i2c/drivers/fts_ts/unbind; echo 1-0008 > /sys/bus/i2c/drivers/fts_ts/bind` (root). The Palma app does this by itself at every screen-on when it finds the chip suspended.
+**Touch can die after the screen sleeps.** Boox's touch driver (`fts_ts`) suspends on Boox's power-state notifier when the system enters "mem" and resumes only when the state leaves it; with doze off that resume can be missed, and the screen wakes with touch dead (`/sys/bus/i2c/drivers/fts_ts/1-0008/fts_irq` shows `irq_depth:1`). Restarting the driver brings it back: `echo 1-0008 > /sys/bus/i2c/drivers/fts_ts/unbind; echo 1-0008 > /sys/bus/i2c/drivers/fts_ts/bind` (root). The Palma app does this by itself at every screen-on when it finds the chip suspended (or stuck in gesture mode).
+
+**Tap to wake.** Android ignores touches while the screen is off, and e-ink still shows the last image, so the Palma looks awake when it is not. At screen-off the Palma app starts `getevent -qc 1` on the touchscreen (root); the first touch wakes the screen and closes the clock page, so one tap opens the last app. In deep sleep (on battery) the processor is off, so the app also arms the FocalTech gesture mode (`echo 1 > /sys/bus/i2c/drivers/fts_ts/1-0008/fts_gesture_mode`): Boox's suspend code then leaves the chip listening, and a double tap sends `KEY_POWER`.
 
 While it is charging, the Palma never suspends anyway: Boox's kernel holds `onyx_charging_lock` and the USB controller stays awake. Measure standby on battery (`adb shell dumpsys batterystats` after reconnecting).
 

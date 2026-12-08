@@ -47,6 +47,7 @@ public class PagerService extends AccessibilityService {
      *  Off with: adb shell pm disable palma.pager/.LockActivity */
     private final BroadcastReceiver screenOff = new BroadcastReceiver() {
         @Override public void onReceive(Context c, Intent i) {
+            listenForTap();
             ComponentName lock = new ComponentName(c, LockActivity.class);
             int st = getPackageManager().getComponentEnabledSetting(lock);
             if (st == PackageManager.COMPONENT_ENABLED_STATE_DISABLED || st == PackageManager.COMPONENT_ENABLED_STATE_DISABLED_USER) return;
@@ -56,12 +57,41 @@ public class PagerService extends AccessibilityService {
         }
     };
 
-    /** At screen-on, bring the touch chip back if Boox's kernel left it suspended (see Root.wakeTouch). */
+    /** At screen-on, stop listening for taps and bring the touch chip back if Boox's kernel left it suspended. */
     private final BroadcastReceiver screenOn = new BroadcastReceiver() {
         @Override public void onReceive(Context c, Intent i) {
-            new Thread(() -> { if (Root.wakeTouch()) android.util.Log.i("palma-pager", "touch chip was suspended: driver restarted"); }).start();
+            listening = false;
+            new Thread(() -> {
+                Root.stopWaitingForTouch();
+                if (Root.wakeTouch()) android.util.Log.i("palma-pager", "touch chip was suspended: driver restarted");
+            }).start();
         }
     };
+
+    // ---- tap to wake: Android ignores touches while the screen is off, so listen to the chip directly ----
+
+    private volatile boolean listening;
+
+    private void listenForTap() {
+        listening = true;
+        new Thread(() -> {
+            try { Thread.sleep(800); } catch (InterruptedException e) { return; }   // the press that turned it off
+            if (!listening) return;
+            android.util.Log.i("palma-pager", "screen off: listening for a tap");
+            boolean touched = Root.waitForTouch();
+            android.util.Log.i("palma-pager", "tap listener returned, touched=" + touched + " listening=" + listening);
+            android.os.PowerManager pm = getSystemService(android.os.PowerManager.class);
+            if (touched && listening && !pm.isInteractive()) {
+                android.util.Log.i("palma-pager", "tap on the sleeping screen: waking");
+                Root.run("input keyevent WAKEUP");
+                // One tap wakes and opens: close the clock page so the last app is showing.
+                try {
+                    startActivity(new Intent(this, LockActivity.class).putExtra(LockActivity.EXTRA_CLOSE, true)
+                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_NO_ANIMATION | Intent.FLAG_ACTIVITY_REORDER_TO_FRONT));
+                } catch (RuntimeException e) { /* clock page turned off: nothing to close */ }
+            }
+        }).start();
+    }
 
     @Override
     protected void onServiceConnected() {
@@ -70,7 +100,7 @@ public class PagerService extends AccessibilityService {
         registerReceiver(screenOn, new IntentFilter(Intent.ACTION_SCREEN_ON));
         addTopEdge();
         // Palma's notifications page replaces the system shade, and nothing pops up over the page you read.
-        new Thread(() -> Root.run("cmd statusbar send-disable-flag statusbar-expansion\nsettings put global heads_up_notifications_enabled 0")).start();
+        new Thread(() -> { Root.run("cmd statusbar send-disable-flag statusbar-expansion\nsettings put global heads_up_notifications_enabled 0"); Root.armGesture(); }).start();
     }
 
     @Override

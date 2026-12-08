@@ -156,9 +156,26 @@ final class Root {
      * chip is still suspended after the screen comes on, restart its driver. Returns true if it did.
      */
     static boolean wakeTouch() {
-        String out = run("D=/sys/bus/i2c/drivers/fts_ts; if grep -q 'irq_depth:1' $D/1-0008/fts_irq 2>/dev/null; then "
-                + "echo 1-0008 > $D/unbind; echo 1-0008 > $D/bind; echo restarted; fi");
+        // Suspended (interrupt off) or still in gesture mode (register 0xD0 set): restart, then re-arm the gesture.
+        String out = run("D=/sys/bus/i2c/drivers/fts_ts; T=$D/1-0008; "
+                + "if grep -q 'irq_depth:1' $T/fts_irq 2>/dev/null || grep -q 'Reg(0xD0)=1' $T/fts_gesture_mode 2>/dev/null; then "
+                + "echo 1-0008 > $D/unbind; echo 1-0008 > $D/bind; sleep 0.5; echo restarted; fi; echo 1 > $T/fts_gesture_mode");
         return out != null && out.contains("restarted");
+    }
+
+    /** Double tap on the sleeping screen: the touch chip's gesture mode sends KEY_POWER from deep sleep. */
+    static void armGesture() { run("echo 1 > /sys/bus/i2c/drivers/fts_ts/1-0008/fts_gesture_mode"); }
+
+    private static final String TOUCH_NODE = "for d in /sys/class/input/event*; do [ \"$(cat $d/device/name 2>/dev/null)\" = fts_ts ] && N=/dev/input/${d##*/}; done; ";
+
+    /** Blocks until the touchscreen reports anything (a tap on the sleeping screen). Returns false if stopped. */
+    static boolean waitForTouch() {
+        String out = run(TOUCH_NODE + "[ -n \"$N\" ] || exit 1; echo $$ > /dev/palma_tap.pid; getevent -qc 1 $N > /dev/null && echo touched; rm -f /dev/palma_tap.pid");
+        return out != null && out.contains("touched");
+    }
+
+    static void stopWaitingForTouch() {
+        run("P=$(cat /dev/palma_tap.pid 2>/dev/null); [ -n \"$P\" ] && pkill -P $P getevent; rm -f /dev/palma_tap.pid");
     }
 
     /** "sleep", "restart" or "off". */

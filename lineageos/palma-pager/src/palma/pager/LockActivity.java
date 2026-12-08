@@ -26,6 +26,7 @@ import java.util.Date;
  * Not a security screen: Android's own lock screen (PIN) still applies if one is set.
  */
 public class LockActivity extends Activity {
+    static final String EXTRA_CLOSE = "palma.close";
     private TextView time, date, status, hint;
 
     private final BroadcastReceiver updates = new BroadcastReceiver() {
@@ -39,6 +40,7 @@ public class LockActivity extends Activity {
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
+        if (getIntent().getBooleanExtra(EXTRA_CLOSE, false)) { close(); return; }
         setShowWhenLocked(true);
 
         LinearLayout root = new LinearLayout(this);
@@ -101,6 +103,12 @@ public class LockActivity extends Activity {
     }
 
     @Override public void onBackPressed() { close(); }
+
+    @Override
+    protected void onNewIntent(Intent i) {
+        super.onNewIntent(i);
+        if (i.getBooleanExtra(EXTRA_CLOSE, false)) close();   // woken by a tap: go straight to the last app
+    }
 
     private void close() {
         finish();
