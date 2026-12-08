@@ -56,10 +56,18 @@ public class PagerService extends AccessibilityService {
         }
     };
 
+    /** At screen-on, bring the touch chip back if Boox's kernel left it suspended (see Root.wakeTouch). */
+    private final BroadcastReceiver screenOn = new BroadcastReceiver() {
+        @Override public void onReceive(Context c, Intent i) {
+            new Thread(() -> { if (Root.wakeTouch()) android.util.Log.i("palma-pager", "touch chip was suspended: driver restarted"); }).start();
+        }
+    };
+
     @Override
     protected void onServiceConnected() {
         super.onServiceConnected();
         registerReceiver(screenOff, new IntentFilter(Intent.ACTION_SCREEN_OFF));
+        registerReceiver(screenOn, new IntentFilter(Intent.ACTION_SCREEN_ON));
         addTopEdge();
         // Palma's notifications page replaces the system shade, and nothing pops up over the page you read.
         new Thread(() -> Root.run("cmd statusbar send-disable-flag statusbar-expansion\nsettings put global heads_up_notifications_enabled 0")).start();
@@ -68,6 +76,7 @@ public class PagerService extends AccessibilityService {
     @Override
     public void onDestroy() {
         try { unregisterReceiver(screenOff); } catch (IllegalArgumentException ignored) {}
+        try { unregisterReceiver(screenOn); } catch (IllegalArgumentException ignored) {}
         android.view.WindowManager wm = getSystemService(android.view.WindowManager.class);
         try { if (edge != null) wm.removeView(edge); } catch (RuntimeException ignored) {}
         hideVolume.run();

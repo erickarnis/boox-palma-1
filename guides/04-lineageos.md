@@ -91,6 +91,8 @@ for k in doze_enabled doze_always_on doze_pulse_on_pick_up doze_tap_gesture doze
 adb shell dumpsys power | grep mWakefulness    # screen off: Asleep, not Dozing
 ```
 
+**Touch can die after the screen sleeps.** Boox's touch driver (`fts_ts`) suspends on Boox's power-state notifier when the system enters "mem" and resumes only when the state leaves it; with doze off that resume can be missed, and the screen wakes with touch dead (`/sys/bus/i2c/drivers/fts_ts/1-0008/fts_irq` shows `irq_depth:1`). Restarting the driver brings it back: `echo 1-0008 > /sys/bus/i2c/drivers/fts_ts/unbind; echo 1-0008 > /sys/bus/i2c/drivers/fts_ts/bind` (root). The Palma app does this by itself at every screen-on when it finds the chip suspended.
+
 While it is charging, the Palma never suspends anyway: Boox's kernel holds `onyx_charging_lock` and the USB controller stays awake. Measure standby on battery (`adb shell dumpsys batterystats` after reconnecting).
 
 ## 5. E-ink theme

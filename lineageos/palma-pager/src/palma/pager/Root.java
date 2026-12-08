@@ -150,6 +150,17 @@ final class Root {
         return null;
     }
 
+    /**
+     * Boox kernel bug: with the screen off, each failed system-suspend attempt (always, on the charger)
+     * moves Boox's power state to "mem" and suspends the touch chip, and nothing resumes it. If the
+     * chip is still suspended after the screen comes on, restart its driver. Returns true if it did.
+     */
+    static boolean wakeTouch() {
+        String out = run("D=/sys/bus/i2c/drivers/fts_ts; if grep -q 'irq_depth:1' $D/1-0008/fts_irq 2>/dev/null; then "
+                + "echo 1-0008 > $D/unbind; echo 1-0008 > $D/bind; echo restarted; fi");
+        return out != null && out.contains("restarted");
+    }
+
     /** "sleep", "restart" or "off". */
     static boolean power(String what) {
         switch (what) {
