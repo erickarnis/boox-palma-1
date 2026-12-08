@@ -159,6 +159,7 @@ Added after testing on the panel (2026-12-02):
 | `persist.boox.epdc.motion_clean_ms` | 400 | Idle time before the moved area is drawn |
 | `persist.boox.epdc.motion_clean_um` | 0 | 1 = draw it with a flashing full refresh (wf 2, update_mode 1) |
 | `persist.boox.epdc.ignore_origin` | 1 | Ignore pixel (0,0) in the diff |
+| `sys.boox.epdc.sleep` | 0 | 1 = draw every frame (no motion skip). The Palma app sets it while it draws the sleep page |
 | `persist.boox.epdc.addr` | 0 | Set to **1** on the analysed composer build: lets the shim ask the composer for a frame when idle, so pending updates are drawn without waiting for the next touch |
 
 What the panel taught us:

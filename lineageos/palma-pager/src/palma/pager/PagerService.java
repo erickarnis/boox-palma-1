@@ -45,23 +45,41 @@ public class PagerService extends AccessibilityService {
 
     /** At screen-off, put the e-ink clock page on top so it is what the panel shows at wake.
      *  Off with: adb shell pm disable palma.pager/.LockActivity */
+    /**
+     * At screen-off, put the clock page on the glass. Android powers the display down before any app can draw,
+     * and e-ink keeps the last image, so a sleeping Palma would show whatever app was open. Palma opens the
+     * clock page (marked asleep), wakes the display for a moment so it is drawn, and puts it back to sleep.
+     * Off with: adb shell pm disable palma.pager/.LockActivity
+     */
+    static volatile boolean parking;   // the display is on only to draw the sleep page
+
     private final BroadcastReceiver screenOff = new BroadcastReceiver() {
         @Override public void onReceive(Context c, Intent i) {
-            listenForTap();
+            if (parking) { parking = false; listenForTap(); return; }   // the second, final screen-off
             ComponentName lock = new ComponentName(c, LockActivity.class);
             int st = getPackageManager().getComponentEnabledSetting(lock);
-            if (st == PackageManager.COMPONENT_ENABLED_STATE_DISABLED || st == PackageManager.COMPONENT_ENABLED_STATE_DISABLED_USER) return;
+            if (st == PackageManager.COMPONENT_ENABLED_STATE_DISABLED || st == PackageManager.COMPONENT_ENABLED_STATE_DISABLED_USER) { listenForTap(); return; }
             Intent a = new Intent().setComponent(lock)
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_NO_ANIMATION | Intent.FLAG_ACTIVITY_REORDER_TO_FRONT);
-            try { startActivity(a); } catch (RuntimeException e) { android.util.Log.w("palma-pager", "lock page not started", e); }
+            new Thread(() -> {
+                parking = true;
+                Root.run("setprop sys.boox.epdc.sleep 1");   // the shim draws every frame now (no motion skip)
+                try { startActivity(a); } catch (RuntimeException e) { android.util.Log.w("palma-pager", "lock page not started", e); }
+                Root.run("input keyevent WAKEUP");
+                try { Thread.sleep(1400); } catch (InterruptedException ignored) { }   // the page draws and the panel finishes
+                if (parking) Root.run("input keyevent SLEEP");
+                else android.util.Log.i("palma-pager", "woken while drawing the sleep page");
+            }).start();
         }
     };
 
     /** At screen-on, stop listening for taps and bring the touch chip back if Boox's kernel left it suspended. */
     private final BroadcastReceiver screenOn = new BroadcastReceiver() {
         @Override public void onReceive(Context c, Intent i) {
+            if (parking) return;   // Palma woke the display only to draw the sleep page
             listening = false;
             new Thread(() -> {
+                Root.run("setprop sys.boox.epdc.sleep 0");
                 Root.stopWaitingForTouch();
                 if (Root.wakeTouch()) android.util.Log.i("palma-pager", "touch chip was suspended: driver restarted");
             }).start();

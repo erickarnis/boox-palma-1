@@ -117,7 +117,7 @@ public class LockActivity extends Activity {
 
     private void refresh() {
         // E-ink keeps this page on the glass while the Palma sleeps, so say which state it is in.
-        boolean awake = getSystemService(android.os.PowerManager.class).isInteractive();
+        boolean awake = getSystemService(android.os.PowerManager.class).isInteractive() && !PagerService.parking;
         hint.setText(awake ? "Tap to open" : "Asleep. Press the power button to wake.");
         Date now = new Date();
         time.setText(DateFormat.format(DateFormat.is24HourFormat(this) ? "H:mm" : "h:mm", now));

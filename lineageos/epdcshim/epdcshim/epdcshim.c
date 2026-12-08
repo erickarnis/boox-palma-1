@@ -511,7 +511,9 @@ static volatile int g_pend_clean, g_pend_upd;
 static volatile u32 g_pend_flags;
 static int u_l = 1 << 30, u_t = 1 << 30, u_r = -1, u_b = -1, u_n;   /* union of updates since last clean */
 static long g_clean_s = -1000;
-/* [palma] Motion: an update that follows the previous one within motion_ms (scrolling, dragging) is drawn
+/* [palma] sys.boox.epdc.sleep=1 (set by the Palma app as the screen turns off): draw every frame, because the
+ * deferred motion clean cannot be carried once the display is off and the sleep page would never reach the glass.
+ * [palma] Motion: an update that follows the previous one within motion_ms (scrolling, dragging) is drawn
  * with a fast waveform (motion_wf, default 1 = DU, valid in the UI scheme). Once idle for motion_clean_ms,
  * the fast-drawn area is redrawn once with wf 2 (grays back, no flash unless motion_clean_um=1). */
 static volatile int g_pend_mclean, g_mdirty;
@@ -868,7 +870,7 @@ int drmModeAtomicCommit(int fd, void *req, u32 flags, void *user) {
             send = 1;
         }
         else if (g_pend_upd) { send = 1; if (r <= x) { x = 0; y = 0; r = (int)g_W; b = (int)g_H; } }
-        else if (send && g_scheme == 2 && prop_int("persist.boox.epdc.motion", 1) && g_last_upd_us &&
+        else if (send && g_scheme == 2 && prop_int("persist.boox.epdc.motion", 1) && !prop_int("sys.boox.epdc.sleep", 0) && g_last_upd_us &&
                  t_now - g_last_upd_us < (u64)prop_int("persist.boox.epdc.motion_ms", 150) * 1000u)
             fast = 1;
         int skip = fast && motion_wf() == 0;   /* moving, skip mode: no update now, the motion clean draws it */

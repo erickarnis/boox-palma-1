@@ -114,4 +114,8 @@ int main(void) {
     assert(last_cnt == 0); printf("ok 22 pixel (0,0) change ignored\n");
     setp("persist.boox.epdc.ignore_origin", "0"); usleep(300000); draw(1, 0, 0, 0xff888888); drmModeAtomicCommit(3, sdm_req(100, 1), 0x600, 0);
     assert(last_cnt == 1); printf("ok 23 ignore_origin=0: pixel (0,0) updates again\n"); setp("persist.boox.epdc.ignore_origin", "1");
+    setp("persist.boox.epdc.motion", "1"); setp("persist.boox.epdc.motion_wf", "0"); setp("sys.boox.epdc.scheme", "2"); usleep(300000);
+    draw(1, 210, 210, 0xff121212); drmModeAtomicCommit(3, sdm_req(100, 1), 0x600, 0);
+    setp("sys.boox.epdc.sleep", "1"); draw(1, 220, 620, 0xff343434); drmModeAtomicCommit(3, sdm_req(100, 1), 0x600, 0);
+    assert(last_cnt == 1); printf("ok 24 sleep=1: a quick second frame is drawn, not skipped\n"); setp("sys.boox.epdc.sleep", "0");
     printf("ALL OK (%d commits)\n", commits); return 0; }
